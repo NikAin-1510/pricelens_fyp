@@ -41,8 +41,20 @@ class CartScreen extends StatelessWidget {
                       ),
               ),
               if (!s.cart.isEmpty)
-                Padding(
-                  padding: EdgeInsets.fromLTRB(20, 4, 20, 84 + MediaQuery.paddingOf(context).bottom),
+                Container(
+                  padding: EdgeInsets.fromLTRB(20, 16, 20, 12 + MediaQuery.paddingOf(context).bottom),
+                  decoration: BoxDecoration(
+                    color: p.sheet,
+                    borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+                    border: Border(top: BorderSide(color: p.cardBorder)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: p.isDark ? 0.4 : 0.08),
+                        blurRadius: 24,
+                        offset: const Offset(0, -6),
+                      ),
+                    ],
+                  ),
                   child: _totalPanel(context, s, p),
                 ),
             ],
