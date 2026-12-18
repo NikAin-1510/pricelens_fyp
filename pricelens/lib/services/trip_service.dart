@@ -112,8 +112,6 @@ class TripService extends ChangeNotifier {
     return trip;
   }
 
-  void renameTrip(String id, String name) => _replace(id, (t) => t.copyWith(name: name));
-
   /// Fixes a trip's name, country (and its currency), budget or end date.
   void updateTrip(
     String id, {
