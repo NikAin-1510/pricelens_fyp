@@ -1,0 +1,28 @@
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "pricelens-database",
+          "appId": "1:744003685120:android:b37f052439ff8f6e9941e5",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "pricelens-database",
+          "configurations": {
+            "android": "1:744003685120:android:b37f052439ff8f6e9941e5",
+            "ios": "1:744003685120:ios:a3adc6283c983fd39941e5",
+            "macos": "1:744003685120:ios:a3adc6283c983fd39941e5",
+            "web": "1:744003685120:web:7379585140612e0f9941e5",
+            "windows": "1:744003685120:web:9497ea9f6bb2e4ab9941e5"
+          }
+        }
+      }
+    }
+  },
+  "firestore": {
+    "rules": "firestore.rules"
+  }
+}

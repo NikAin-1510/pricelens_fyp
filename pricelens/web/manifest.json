@@ -1,11 +1,11 @@
 {
-    "name": "pricelens",
-    "short_name": "pricelens",
+    "name": "PriceLens",
+    "short_name": "PriceLens",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#080E28",
+    "theme_color": "#080E28",
+    "description": "Scan foreign price tags and convert them to ringgit, with trip budgets and spending history.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

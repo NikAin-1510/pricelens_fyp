@@ -1,17 +1,32 @@
-# pricelens
+# PriceLens
 
-A new Flutter project.
+Scan foreign price tags with the camera and convert them to ringgit, with
+trip budgets, spending insights and history.
 
-## Getting Started
+- **Accounts:** Firebase Authentication (email/password and Google). The last
+  account stays signed in until it logs out. Guests can scan and convert, but
+  nothing is saved.
+- **Data:** Cloud Firestore: `users/{uid}` with `trips`, `shops`, `checkouts` and `history`, plus shared `exchangeRates`
+  sub-collections. Rules in `firestore.rules` let each user reach only their
+  own data.
+- **Rates:** live from fxratesapi.com, refreshed every 2 minutes while the app is
+  open. Daily backups from open.er-api.com and jsDelivr, cached on the device
+  for offline use.
+- **Location:** GPS plus BigDataCloud reverse geocoding picks the local currency.
+- **Accessibility:** visual impairment mode, read-aloud prices, the OpenDyslexic
+  font (SIL Open Font License, `assets/fonts/OFL.txt`) and colour-vision filters.
 
-This project is a starting point for a Flutter application.
+## Run
 
-A few resources to get you started if this is your first Flutter project:
+```
+flutter pub get
+flutter run              # phone
+flutter run -d chrome    # web
+flutter test
+```
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+## Deploy rules
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```
+firebase deploy --only firestore:rules --project pricelens-database
+```
