@@ -76,7 +76,22 @@ class _AuroraBackgroundState extends State<AuroraBackground> with SingleTickerPr
   @override
   void initState() {
     super.initState();
-    _ticker = createTicker((elapsed) => _seconds.value = elapsed.inMilliseconds / 1000)..start();
+    _ticker = createTicker(_tick);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Stays still when the phone's "remove animations" setting is on.
+    final still = MediaQuery.disableAnimationsOf(context);
+    if (still && _ticker.isActive) _ticker.stop();
+    if (!still && !_ticker.isActive) _ticker.start();
+  }
+
+  /// The blobs move slowly, so 30 repaints a second look the same as 120.
+  void _tick(Duration elapsed) {
+    final seconds = elapsed.inMilliseconds / 1000;
+    if (seconds - _seconds.value >= 1 / 30) _seconds.value = seconds;
   }
 
   @override
@@ -1003,8 +1018,27 @@ class GuestLock extends StatelessWidget {
 }
 
 /// Opens a rounded bottom sheet in the PriceLens style.
-Future<T?> showPLSheet<T>(BuildContext context, {required WidgetBuilder builder}) {
+Future<T?> showPLSheet<T>(BuildContext context, {required WidgetBuilder builder, bool draggable = false}) {
   final p = Palette.of(context);
+  Widget body(BuildContext context, ScrollController? controller) => SingleChildScrollView(
+    controller: controller,
+    padding: EdgeInsets.fromLTRB(20, 12, 20, 24 + MediaQuery.paddingOf(context).bottom),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(
+          child: Container(
+            width: 38,
+            height: 4,
+            margin: const EdgeInsets.only(bottom: 16),
+            decoration: BoxDecoration(color: p.cardBorder, borderRadius: BorderRadius.circular(2)),
+          ),
+        ),
+        builder(context),
+      ],
+    ),
+  );
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
@@ -1014,24 +1048,18 @@ Future<T?> showPLSheet<T>(BuildContext context, {required WidgetBuilder builder}
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
     builder: (context) => Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 38,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 16),
-                decoration: BoxDecoration(color: p.cardBorder, borderRadius: BorderRadius.circular(2)),
-              ),
-            ),
-            builder(context),
-          ],
-        ),
-      ),
+      // A long list opens part way and can be pulled up to nearly full screen.
+      child: draggable
+          ? DraggableScrollableSheet(
+              expand: false,
+              initialChildSize: 0.6,
+              minChildSize: 0.3,
+              maxChildSize: 0.95,
+              snap: true,
+              snapSizes: const [0.6],
+              builder: (context, controller) => body(context, controller),
+            )
+          : body(context, null),
     ),
   );
 }

@@ -4,7 +4,7 @@
       "android": {
         "default": {
           "projectId": "pricelens-database",
-          "appId": "1:744003685120:android:b37f052439ff8f6e9941e5",
+          "appId": "1:744003685120:android:710066a81d4024889941e5",
           "fileOutput": "android/app/google-services.json"
         }
       },
@@ -12,7 +12,7 @@
         "lib/firebase_options.dart": {
           "projectId": "pricelens-database",
           "configurations": {
-            "android": "1:744003685120:android:b37f052439ff8f6e9941e5",
+            "android": "1:744003685120:android:710066a81d4024889941e5",
             "ios": "1:744003685120:ios:a3adc6283c983fd39941e5",
             "macos": "1:744003685120:ios:a3adc6283c983fd39941e5",
             "web": "1:744003685120:web:7379585140612e0f9941e5",

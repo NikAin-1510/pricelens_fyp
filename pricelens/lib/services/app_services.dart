@@ -7,7 +7,6 @@ import 'cart_service.dart';
 import 'history_service.dart';
 import 'location_service.dart';
 import 'rate_history_service.dart';
-import 'rates_api.dart';
 import 'rates_service.dart';
 import 'scan_service.dart';
 import 'settings_service.dart';
@@ -20,7 +19,7 @@ import 'trip_service.dart';
 class AppServices {
   final ThemeService theme = ThemeService();
   final SettingsService settings = SettingsService();
-  final RatesService rates;
+  final RatesService rates = RatesService();
   final RateHistoryService rateHistory = RateHistoryService();
   final ScanService scanner = ScanService();
   final SpeechService speech = SpeechService();
@@ -30,13 +29,11 @@ class AppServices {
   late final HistoryService history;
   late final LocationService location;
 
-  /// Uses Firebase unless other sources are given (tests pass in-memory ones).
-  AppServices({AuthSource? authSource, UserStore? store, CountryLocator? locator, RatesApi? ratesApi})
-    : rates = RatesService(api: ratesApi) {
-    cart = CartService(rates);
-    final userStore = store ?? FirestoreUserStore();
-    auth = AuthService(authSource ?? FirebaseAuthSource());
-    location = LocationService(settings, locator: locator);
+  AppServices() {
+    final userStore = FirestoreUserStore();
+    auth = AuthService(FirebaseAuthSource());
+    cart = CartService(rates, auth, userStore);
+    location = LocationService(settings);
     trips = TripService(auth, userStore, settings);
     history = HistoryService(auth, settings, trips, userStore, rates);
   }
@@ -55,7 +52,7 @@ class AppServices {
     location.dispose();
     rates.dispose();
     rateHistory.close();
-    for (final ChangeNotifier s in [theme, auth, settings, cart]) {
+    for (final ChangeNotifier s in [cart, theme, auth, settings]) {
       s.dispose();
     }
   }

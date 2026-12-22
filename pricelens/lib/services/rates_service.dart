@@ -24,7 +24,7 @@ class RatesService extends ChangeNotifier {
   static const Duration _liveFor = Duration(minutes: 10);
   static const String _cacheKey = 'rates_cache';
 
-  final RatesApi _api;
+  final RatesApi _api = RatesApi();
   final Connectivity _connectivity = Connectivity();
 
   Map<String, double> _perMyr = CurrencyData.fallbackRates;
@@ -38,7 +38,7 @@ class RatesService extends ChangeNotifier {
   Timer? _timer;
   StreamSubscription<List<ConnectivityResult>>? _connection;
 
-  RatesService({RatesApi? api}) : _api = api ?? RatesApi() {
+  RatesService() {
     _start();
   }
 

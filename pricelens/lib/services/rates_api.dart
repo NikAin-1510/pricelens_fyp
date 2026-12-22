@@ -19,17 +19,14 @@ class RatesSnapshot {
 /// Downloads MYR exchange rates. All providers are free and need no API key:
 ///  1. FXRatesAPI — main source, new rates every minute.
 ///  2. ExchangeRate-API open access (open.er-api.com) — backup, daily rates.
-///  3. fawazahmed0 Currency API (via jsDelivr) — second backup, daily rates.
 class RatesApi {
   static const Duration _timeout = Duration(seconds: 8);
 
-  final http.Client _client;
-
-  RatesApi({http.Client? client}) : _client = client ?? http.Client();
+  final http.Client _client = http.Client();
 
   /// Returns rates for [codes], or null if every provider failed.
   Future<RatesSnapshot?> fetch(List<String> codes) async {
-    for (final provider in [_fxRatesApi, _exchangeRateApi, _fawazahmedApi]) {
+    for (final provider in [_fxRatesApi, _exchangeRateApi]) {
       try {
         final snapshot = await provider(codes);
         if (snapshot != null) return snapshot;
@@ -58,17 +55,6 @@ class RatesApi {
       (code) => rates[code],
       DateTime.fromMillisecondsSinceEpoch(seconds * 1000),
       'ExchangeRate-API',
-    );
-  }
-
-  Future<RatesSnapshot?> _fawazahmedApi(List<String> codes) async {
-    final json = await _getJson('https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/myr.json');
-    final rates = json['myr'] as Map<String, dynamic>;
-    return _snapshot(
-      codes,
-      (code) => rates[code.toLowerCase()],
-      DateTime.parse(json['date'] as String),
-      'Currency API',
     );
   }
 

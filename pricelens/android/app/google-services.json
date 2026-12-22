@@ -48,6 +48,58 @@
           ]
         }
       }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:744003685120:android:710066a81d4024889941e5",
+        "android_client_info": {
+          "package_name": "com.nikain.pricelens"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "744003685120-1sh39aj3bp5s0d6p2lpl47b8i3ckoc04.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.nikain.pricelens",
+            "certificate_hash": "d173bc4cc2a036bf666ed32310d1e6f0901710d4"
+          }
+        },
+        {
+          "client_id": "744003685120-bgdoad6ei46oof42kdc43pnm57li977d.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.nikain.pricelens",
+            "certificate_hash": "ee4a2e03392bfe92a4e9254e059b6866dfd1209e"
+          }
+        },
+        {
+          "client_id": "744003685120-e0eooa0rgv4bng1dgndc1ltpnlkpulns.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA6HUYscA1vr1XCTvDTXI5znR7cJTWxXtI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "744003685120-e0eooa0rgv4bng1dgndc1ltpnlkpulns.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "744003685120-55lva4m9922aatob4cdnj8ek6c6s6ldb.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.pricelens"
+              }
+            }
+          ]
+        }
+      }
     }
   ],
   "configuration_version": "1"

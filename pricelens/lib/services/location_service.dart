@@ -7,15 +7,11 @@ import 'package:http/http.dart' as http;
 import '../data/currency_data.dart';
 import 'settings_service.dart';
 
-/// Finds the country the phone is in and returns its ISO code, e.g. "TH".
-typedef CountryLocator = Future<String?> Function();
-
 /// Detects the local currency from GPS. While GPS detection is on, the
 /// foreign currency follows the country the user is in; picking a
 /// currency by hand turns it off.
 class LocationService extends ChangeNotifier {
   final SettingsService _settings;
-  final CountryLocator _locate;
 
   String? _country;
   bool _detecting = false;
@@ -23,9 +19,7 @@ class LocationService extends ChangeNotifier {
   bool _wasGps;
   bool _disposed = false;
 
-  LocationService(this._settings, {CountryLocator? locator})
-    : _locate = locator ?? gpsCountry,
-      _wasGps = _settings.gps {
+  LocationService(this._settings) : _wasGps = _settings.gps {
     _settings.addListener(_onSettings);
     if (_settings.gps) detect();
   }
@@ -46,7 +40,7 @@ class LocationService extends ChangeNotifier {
     _problem = null;
     notifyListeners();
     try {
-      final code = await _locate();
+      final code = await gpsCountry();
       if (_disposed) return;
       if (code == null) {
         _problem = 'Location unavailable';

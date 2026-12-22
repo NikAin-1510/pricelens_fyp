@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 
+import '../models/cart_item.dart';
 import '../models/checkout.dart';
 import '../models/exchange_rate.dart';
 import '../models/history_record.dart';
@@ -26,6 +28,17 @@ abstract class UserStore {
 
   void deleteTrip(String uid, String tripId);
 
+  /// Totals shown on a trip (spent, purchases, scans, last activity), kept
+  /// on the trip so it can be read without going through its history.
+  void saveTripSummary(String uid, String tripId, Map<String, Object?> summary);
+
+  /// Items waiting in the cart, so it is still there after the app closes.
+  Future<List<CartItem>> cart(String uid);
+
+  void saveCartItem(String uid, CartItem item);
+
+  void deleteCartItems(String uid, Iterable<String> ids);
+
   /// History, newest first.
   Stream<List<HistoryRecord>> history(String uid);
 
@@ -46,7 +59,8 @@ abstract class UserStore {
 
 /// Cloud Firestore layout:
 ///   users/{uid}                  name, email, homeCurrency, activeTripId
-///   users/{uid}/trips/{id}       one trip and its budget
+///   users/{uid}/trips/{id}       one trip, its budget and its totals
+///   users/{uid}/cart/{id}        an item waiting in the cart
 ///   users/{uid}/shops/{id}       a shop visited on a trip
 ///   users/{uid}/checkouts/{id}   a confirmed cart and its items
 ///   users/{uid}/history/{id}     one conversion or purchase
@@ -80,10 +94,42 @@ class FirestoreUserStore implements UserStore {
       .map((s) => [for (final d in s.docs) TripMap.fromMap(d.id, _dates(d.data()))]);
 
   @override
-  void saveTrip(String uid, Trip trip) => _send(_user(uid).collection('trips').doc(trip.id).set(trip.toMap()));
+  void saveTrip(String uid, Trip trip) =>
+      _send(_user(uid).collection('trips').doc(trip.id).set(trip.toMap(), SetOptions(merge: true)));
 
   @override
   void deleteTrip(String uid, String tripId) => _send(_user(uid).collection('trips').doc(tripId).delete());
+
+  @override
+  void saveTripSummary(String uid, String tripId, Map<String, Object?> summary) =>
+      // update() fails instead of bringing back a trip that was deleted.
+      _send(_user(uid).collection('trips').doc(tripId).update(summary));
+
+  @override
+  Future<List<CartItem>> cart(String uid) async {
+    try {
+      final found = await _user(uid).collection('cart').orderBy('timestamp').get();
+      return [for (final d in found.docs) CartItemMap.fromMap(d.id, _dates(d.data()))];
+    } catch (e) {
+      _log(e);
+      return const [];
+    }
+  }
+
+  @override
+  void saveCartItem(String uid, CartItem item) => _send(_user(uid).collection('cart').doc(item.id).set(item.toMap()));
+
+  @override
+  void deleteCartItems(String uid, Iterable<String> ids) {
+    final list = ids.toList();
+    for (var i = 0; i < list.length; i += 500) {
+      final batch = _db.batch();
+      for (final id in list.skip(i).take(500)) {
+        batch.delete(_user(uid).collection('cart').doc(id));
+      }
+      _send(batch.commit());
+    }
+  }
 
   @override
   Stream<List<HistoryRecord>> history(String uid) => _user(uid)
@@ -142,5 +188,11 @@ class FirestoreUserStore implements UserStore {
   };
 
   /// The write is already saved on the device; the upload finishes later.
-  static void _send(Future<void> write) => unawaited(write.catchError((Object _) {}));
+  /// A rejected write (for example by the security rules) is reported in
+  /// debug builds so it does not go unnoticed.
+  static void _send(Future<void> write) => unawaited(write.catchError(_log));
+
+  static void _log(Object error) {
+    if (kDebugMode) debugPrint('[firestore] $error');
+  }
 }

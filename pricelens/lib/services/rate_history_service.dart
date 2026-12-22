@@ -17,7 +17,7 @@ enum TrendRange {
   final String label;
   final int days;
 
-  /// Days between points, so longer ranges stay quick to download.
+  /// Days between points, so longer ranges stay easy to read.
   final int step;
 
   const TrendRange(this.label, this.days, this.step);
@@ -26,25 +26,27 @@ enum TrendRange {
 /// One point of the graph: units of a currency per 1 MYR at [date].
 typedef RatePoint = ({DateTime date, double perMyr});
 
-/// Past exchange rates from the free currency-api (no key needed). Every
-/// day's rates are kept on the device, so each date is downloaded once.
+/// Past exchange rates from FXRatesAPI (free, no key needed). Every day's
+/// rates are kept on the device, so each date is downloaded once.
 class RateHistoryService {
   static const String _cacheKey = 'rate_history';
   static const int _keepDays = 400;
+  static const Duration _retryAfter = Duration(minutes: 10);
 
-  final http.Client _client;
+  final http.Client _client = http.Client();
   final Map<String, Map<String, double>> _days = {};
-  final Map<String, Future<Map<String, double>?>> _loading = {};
-  final Map<String, ({DateTime at, List<RatePoint> points})> _intraday = {};
+  final Map<String, Future<void>> _loading = {};
+  final Map<String, DateTime> _asked = {};
+  ({DateTime at, Map<DateTime, Map<String, double>> hours})? _intraday;
+  Future<Map<DateTime, Map<String, double>>?>? _loadingHours;
   Future<void>? _restored;
-
-  RateHistoryService({http.Client? client}) : _client = client ?? http.Client();
 
   /// Rates of [currency] over [range], oldest first. Days that could not
   /// be downloaded (for example offline) are left out.
   Future<List<RatePoint>> series(String currency, TrendRange range) async {
+    final code = currency.toLowerCase();
     if (range == TrendRange.day) {
-      final hours = await _hourly(currency);
+      final hours = await _hourly(code);
       if (hours.length >= 2) return hours;
     }
     await (_restored ??= _restore());
@@ -52,94 +54,96 @@ class RateHistoryService {
     final dates = [
       for (var back = range.days; back >= 1; back -= range.step) DateTime(today.year, today.month, today.day - back),
     ];
-    final results = await Future.wait(dates.map(_day));
-    _save();
-    final code = currency.toLowerCase();
+    final missing = [
+      for (final d in dates)
+        if (!_days.containsKey(_key(d))) d,
+    ];
+    if (missing.isNotEmpty) await _downloadDays(missing.first, dates.last);
     return [
-      for (var i = 0; i < dates.length; i++)
-        if (results[i]?[code] case final rate?) (date: dates[i], perMyr: rate),
+      for (final d in dates)
+        if (_days[_key(d)]?[code] case final rate?) (date: d, perMyr: rate),
     ];
   }
 
-  /// The last 24 hours in 15 minute steps. Pairs the market does not
-  /// quote directly are worked out through the US dollar. Kept for 10
-  /// minutes; empty when it cannot be loaded (the graph then uses days).
-  Future<List<RatePoint>> _hourly(String currency) async {
-    final code = currency.toUpperCase();
-    final kept = _intraday[code];
-    if (kept != null && DateTime.now().difference(kept.at).inMinutes < 10) return kept.points;
-    var points = await _quotes('MYR$code');
-    if (points.length < 2 && code != 'USD') {
-      final results = await Future.wait([_quotes('MYRUSD'), _quotes('USD$code')]);
-      final perUsd = {for (final p in results[1]) p.date: p.perMyr};
-      points = [
-        for (final p in results[0])
-          if (perUsd[p.date] case final r?) (date: p.date, perMyr: p.perMyr * r),
-      ];
+  /// The last 24 hours, one rate per hour. Kept for 10 minutes; when it
+  /// cannot be refreshed the hours loaded before are used.
+  Future<List<RatePoint>> _hourly(String code) async {
+    final kept = _intraday;
+    if (kept == null || DateTime.now().difference(kept.at) >= _retryAfter) {
+      final fresh = await (_loadingHours ??= _downloadHours().whenComplete(() {
+        _loadingHours = null;
+      }));
+      if (fresh != null && fresh.length >= 2) _intraday = (at: DateTime.now(), hours: fresh);
     }
     final since = DateTime.now().subtract(const Duration(hours: 24));
-    points = [
-      for (final p in points)
-        if (p.date.isAfter(since)) p,
-    ];
-    if (points.length >= 2) {
-      _intraday[code] = (at: DateTime.now(), points: points);
-      return points;
-    }
-    // Could not be refreshed: keep what was loaded before.
+    final hours = _intraday?.hours ?? const <DateTime, Map<String, double>>{};
+    final times = hours.keys.where((t) => t.isAfter(since)).toList()..sort();
     return [
-      for (final p in kept?.points ?? const <RatePoint>[])
-        if (p.date.isAfter(since)) p,
+      for (final t in times)
+        if (hours[t]![code] case final rate?) (date: t, perMyr: rate),
     ];
   }
 
-  Future<List<RatePoint>> _quotes(String pair) async {
-    try {
-      final response = await _client
-          .get(Uri.parse('https://query1.finance.yahoo.com/v8/finance/chart/$pair=X?range=2d&interval=15m'))
-          .timeout(const Duration(seconds: 8));
-      if (response.statusCode != 200) return const [];
-      final result = (jsonDecode(response.body)['chart']['result'] as List).first as Map<String, dynamic>;
-      final times = result['timestamp'] as List;
-      final closes = (result['indicators']['quote'] as List).first['close'] as List;
-      return [
-        for (var i = 0; i < times.length && i < closes.length; i++)
-          if (closes[i] case final num v when v > 0)
-            (date: DateTime.fromMillisecondsSinceEpoch((times[i] as int) * 1000), perMyr: v.toDouble()),
-      ];
-    } catch (_) {
-      return const [];
-    }
-  }
-
-  Future<Map<String, double>?> _day(DateTime date) {
-    final key = _key(date);
-    final cached = _days[key];
-    if (cached != null) return Future.value(cached);
-    return _loading[key] ??= _download(key).whenComplete(() {
-      _loading.remove(key);
+  Future<Map<DateTime, Map<String, double>>?> _downloadHours() async {
+    final now = DateTime.now().toUtc();
+    final rates = await _timeseries({
+      'start_date': _iso(now.subtract(const Duration(hours: 24))),
+      'end_date': _iso(now),
+      'accuracy': 'hour',
     });
+    if (rates == null) return null;
+    return {for (final MapEntry(:key, :value) in rates.entries) DateTime.parse(key).toLocal(): value};
   }
 
-  Future<Map<String, double>?> _download(String day) async {
-    for (final url in [
-      'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@$day/v1/currencies/myr.min.json',
-      'https://$day.currency-api.pages.dev/v1/currencies/myr.min.json',
-    ]) {
-      try {
-        final response = await _client.get(Uri.parse(url)).timeout(const Duration(seconds: 8));
-        if (response.statusCode != 200) continue;
-        final all = (jsonDecode(response.body) as Map<String, dynamic>)['myr'] as Map<String, dynamic>;
-        final rates = {
-          for (final c in CurrencyData.codes)
-            if (all[c.toLowerCase()] case final num v) c.toLowerCase(): v.toDouble(),
-        };
-        return _days[day] = rates;
-      } catch (_) {
-        // Try the next mirror.
-      }
+  /// Downloads every day from [from] to [to] in one request (the end date
+  /// FXRatesAPI is given is not included, so it asks for one day more).
+  Future<void> _downloadDays(DateTime from, DateTime to) {
+    final range = '${_key(from)}..${_key(to)}';
+    final asked = _asked[range];
+    if (asked != null && DateTime.now().difference(asked) < _retryAfter) return Future.value();
+    return _loading[range] ??=
+        () async {
+          _asked[range] = DateTime.now();
+          final rates = await _timeseries({
+            'start_date': _key(from),
+            'end_date': _key(DateTime(to.year, to.month, to.day + 1)),
+          });
+          if (rates == null) {
+            _asked.remove(range);
+            return;
+          }
+          for (final MapEntry(:key, :value) in rates.entries) {
+            _days[key.substring(0, 10)] = value;
+          }
+          _save();
+        }().whenComplete(() {
+          _loading.remove(range);
+        });
+  }
+
+  /// FXRatesAPI timeseries: rates of every supported currency per 1 MYR,
+  /// keyed by the time each was recorded. Null when it cannot be loaded.
+  Future<Map<String, Map<String, double>>?> _timeseries(Map<String, String> query) async {
+    try {
+      final uri = Uri.https('api.fxratesapi.com', '/timeseries', {
+        ...query,
+        'base': 'MYR',
+        'currencies': CurrencyData.codes.join(','),
+      });
+      final response = await _client.get(uri).timeout(const Duration(seconds: 10));
+      if (response.statusCode != 200) return null;
+      final json = jsonDecode(response.body) as Map<String, dynamic>;
+      if (json['success'] != true) return null;
+      return {
+        for (final MapEntry(:key, :value) in (json['rates'] as Map<String, dynamic>).entries)
+          key: {
+            for (final MapEntry(key: c, value: v) in (value as Map<String, dynamic>).entries)
+              if (v case final num n when n > 0) c.toLowerCase(): n.toDouble(),
+          },
+      };
+    } catch (_) {
+      return null;
     }
-    return null;
   }
 
   Future<void> _restore() async {
@@ -161,6 +165,8 @@ class RateHistoryService {
     final json = jsonEncode(_days);
     SharedPreferences.getInstance().then((p) => p.setString(_cacheKey, json)).catchError((Object _) => false);
   }
+
+  static String _iso(DateTime utc) => '${_key(utc)}T${utc.hour.toString().padLeft(2, '0')}:00:00Z';
 
   static String _key(DateTime d) =>
       '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';

@@ -49,7 +49,7 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyA6HUYscA1vr1XCTvDTXI5znR7cJTWxXtI',
-    appId: '1:744003685120:android:b37f052439ff8f6e9941e5',
+    appId: '1:744003685120:android:710066a81d4024889941e5',
     messagingSenderId: '744003685120',
     projectId: 'pricelens-database',
     storageBucket: 'pricelens-database.firebasestorage.app',

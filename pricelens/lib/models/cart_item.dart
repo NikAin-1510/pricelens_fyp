@@ -34,3 +34,23 @@ class CartItem {
     timestamp: timestamp,
   );
 }
+
+extension CartItemMap on CartItem {
+  Map<String, Object?> toMap() => {
+    'originalPrice': originalPrice,
+    'originalCurrency': originalCurrency,
+    'convertedPrice': convertedPrice,
+    'tripId': tripId,
+    'timestamp': timestamp,
+  };
+
+  /// [map] dates must already be [DateTime].
+  static CartItem fromMap(String id, Map<String, Object?> map) => CartItem(
+    id: id,
+    originalPrice: map['originalPrice'] as String? ?? '0',
+    originalCurrency: map['originalCurrency'] as String? ?? 'MYR',
+    convertedPrice: (map['convertedPrice'] as num?)?.toDouble() ?? 0,
+    tripId: map['tripId'] as String? ?? '',
+    timestamp: map['timestamp'] as DateTime? ?? DateTime.now(),
+  );
+}

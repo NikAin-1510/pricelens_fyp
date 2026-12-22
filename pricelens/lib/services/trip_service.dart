@@ -29,6 +29,7 @@ class TripService extends ChangeNotifier {
   StreamSubscription<List<Trip>>? _sub;
   int _counter = 0;
   String? _savedHome;
+  bool _loaded = false;
 
   TripService(this._auth, this._store, this._settings) {
     _auth.addListener(_onAuthChanged);
@@ -45,6 +46,9 @@ class TripService extends ChangeNotifier {
   }
 
   List<Trip> get trips => List.unmodifiable(_trips);
+
+  /// False until a logged-in user's trips have arrived from their account.
+  bool get isLoaded => _loaded;
   String get activeTripId => activeTrip.id;
   Trip get activeTrip => _trips.firstWhere((t) => t.id == _activeTripId, orElse: () => _trips.last);
 
@@ -100,7 +104,7 @@ class TripService extends ChangeNotifier {
     final before = _trips;
     _trips = [for (final t in _trips) t.copyWith(isActive: false), trip];
     _activeTripId = trip.id;
-    notifyListeners();
+    // Saved before anyone is told, so totals written for it have a trip to go on.
     final uid = _uid;
     if (uid != null) {
       for (final t in before.where((t) => t.isActive)) {
@@ -109,6 +113,7 @@ class TripService extends ChangeNotifier {
       _store.saveTrip(uid, trip);
       _store.saveProfile(uid, {'activeTripId': trip.id});
     }
+    notifyListeners();
     return trip;
   }
 
@@ -182,6 +187,7 @@ class TripService extends ChangeNotifier {
     _trips = [_starterTrip()];
     _activeTripId = starterTripId;
     _savedHome = null;
+    _loaded = false;
     if (uid != null) {
       _sub = _store.trips(uid).listen((trips) => _onTrips(uid, trips));
       _saveHomeCurrency();
@@ -207,6 +213,7 @@ class TripService extends ChangeNotifier {
     } else {
       _trips = trips;
     }
+    _loaded = true;
     notifyListeners();
   }
 

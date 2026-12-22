@@ -27,16 +27,20 @@ class HistoryService extends ChangeNotifier {
   String? _uid;
   StreamSubscription<List<HistoryRecord>>? _sub;
   int _counter = 0;
+  bool _loaded = false;
+
+  /// Trip totals last written to the account, so unchanged ones are skipped.
+  final Map<String, Map<String, Object?>> _summaries = {};
 
   HistoryService(this._auth, this._settings, this._trips, this._store, this._rates) {
     _auth.addListener(_onAuthChanged);
     _settings.addListener(_applyRetention);
+    _trips.addListener(_saveSummaries);
     _onAuthChanged();
   }
 
   /// Newest first.
   List<HistoryRecord> get records => List.unmodifiable(_records);
-  bool get isSaving => !_auth.isGuest;
 
   List<HistoryRecord> purchasesOf(String tripId) => _records.where((r) => r.tripId == tripId && r.isPurchase).toList();
 
@@ -196,15 +200,38 @@ class HistoryService extends ChangeNotifier {
     _sub?.cancel();
     _sub = null;
     _records = [];
+    _loaded = false;
+    _summaries.clear();
     if (uid != null) {
       _sub = _store.history(uid).listen((records) {
         if (uid != _uid) return;
         _records = records;
+        _loaded = true;
         _applyRetention(notify: false);
         notifyListeners();
+        _saveSummaries();
       });
     }
     notifyListeners();
+  }
+
+  /// Keeps each trip's totals on the trip itself (spent, purchases, scans
+  /// and last activity), so they can be read without adding up history.
+  void _saveSummaries() {
+    final uid = _uid;
+    if (uid == null || !_loaded || !_trips.isLoaded) return;
+    for (final trip in _trips.trips) {
+      final records = _records.where((r) => r.tripId == trip.id);
+      final summary = <String, Object?>{
+        'spentMYR': double.parse(spentOn(trip.id).toStringAsFixed(2)),
+        'purchaseCount': records.where((r) => r.isPurchase).length,
+        'scanCount': records.where((r) => r.kind == RecordKind.price).length,
+        'lastActivity': lastActivityOf(trip),
+      };
+      if (mapEquals(_summaries[trip.id], summary)) continue;
+      _summaries[trip.id] = summary;
+      _store.saveTripSummary(uid, trip.id, summary);
+    }
   }
 
   /// Auto-clear: delete records older than the retention period.
@@ -227,6 +254,7 @@ class HistoryService extends ChangeNotifier {
     _sub?.cancel();
     _auth.removeListener(_onAuthChanged);
     _settings.removeListener(_applyRetention);
+    _trips.removeListener(_saveSummaries);
     super.dispose();
   }
 }

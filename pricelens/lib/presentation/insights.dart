@@ -173,7 +173,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
             shape: StadiumBorder(side: BorderSide(color: p.cardBorder)),
             child: InkWell(
               customBorder: const StadiumBorder(),
-              onTap: () => showPLSheet<void>(context, builder: (_) => const _TripPickerSheet()),
+              onTap: () => showPLSheet<void>(context, draggable: true, builder: (_) => const _TripPickerSheet()),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
                 child: Row(
@@ -504,15 +504,18 @@ class _InsightsScreenState extends State<InsightsScreen> {
                 'Daily spending',
                 style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: p.text),
               ),
-              const Spacer(),
-              Text(
-                sel != null
-                    ? '${Fmt.shortDate(days[sel].day)} · ${Fmt.rm(days[sel].amount)}'
-                    : 'Last 7 days · ${Fmt.rm(total)}',
-                style: TextStyle(
-                  fontSize: 11,
-                  color: sel != null ? p.accent : p.textSub,
-                  fontWeight: sel != null ? FontWeight.w700 : FontWeight.w400,
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  sel != null
+                      ? '${Fmt.shortDate(days[sel].day)} · ${Fmt.rm(days[sel].amount)}'
+                      : 'Last 7 days · ${Fmt.rm(total)}',
+                  textAlign: TextAlign.end,
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: sel != null ? p.accent : p.textSub,
+                    fontWeight: sel != null ? FontWeight.w700 : FontWeight.w400,
+                  ),
                 ),
               ),
             ],
