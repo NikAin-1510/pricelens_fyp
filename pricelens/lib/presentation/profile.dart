@@ -4,11 +4,19 @@ import '../data/currency_data.dart';
 import '../services/app_services.dart';
 import '../services/settings_service.dart';
 import 'app_routes.dart';
+import 'change_password.dart';
+import 'help.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-/// Account & settings: login, currencies, GPS, live rates, theme,
-/// accessibility and history retention.
+/// Profile page: the user's account and the app's settings.
+///
+/// * Account card, change password (accounts with a password) and log out.
+/// * Home and foreign currency, GPS detection, live rates and dark mode.
+/// * Accessibility options, the FAQ and history auto-clear.
+///
+/// Guests see a card asking them to log in, and only the settings that
+/// work without an account.
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
@@ -21,7 +29,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     final s = AppServices.of(context);
     return AppScaffold(
-      tab: AppRoutes.account,
+      tab: AppRoutes.profile,
       child: ListenableBuilder(
         listenable: Listenable.merge([s.auth, s.settings, s.rates, s.theme, s.history, s.location]),
         builder: (context, _) {
@@ -33,7 +41,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const AppHeader(),
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-                child: ScreenTitle(title: 'Account'),
+                child: ScreenTitle(title: 'Profile'),
               ),
               Expanded(
                 child: ListView(
@@ -124,7 +132,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
             decoration: BoxDecoration(color: const Color(0xFFEAF1FE), borderRadius: BorderRadius.circular(4)),
             child: Text(
-              user.viaGoogle ? 'Signed in with Google ✓' : 'Registered user ✓',
+              user.hasPassword ? 'Registered user ✓' : 'Signed in with Google ✓',
               style: TextStyle(fontSize: 9, fontWeight: FontWeight.w500, color: Brand.blue),
             ),
           ),
@@ -164,12 +172,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
         subtitle: 'OpenDyslexic letters are easier to tell apart',
         trailing: PLToggle(value: settings.dyslexiaFont, onChanged: (v) => settings.dyslexiaFont = v),
       ),
-      _SettingTile(
-        leading: Icon(Icons.palette_outlined, size: 17, color: p.accent),
-        title: 'Colour-blind friendly colours',
-        subtitle: 'Fewer colours, with blue and orange instead of red and green',
-        trailing: PLToggle(value: settings.colorBlindSafe, onChanged: (v) => settings.colorBlindSafe = v),
-      ),
       const SizedBox(height: 12),
     ];
   }
@@ -197,6 +199,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
 
     return [
+      // Google-only accounts have no PriceLens password; Google manages theirs.
+      if (!guest && s.auth.user!.hasPassword)
+        _SettingTile(
+          leading: Icon(Icons.lock_outline, size: 17, color: p.accent),
+          title: 'Change password',
+          trailing: SizedBox(
+            width: 80,
+            child: _SmallButton(label: 'Change', onTap: () => showChangePassword(context)),
+          ),
+        ),
       _SettingTile(
         title: 'Home currency',
         trailing: currencyPicker(
@@ -210,7 +222,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
         title: 'Detected Foreign currency',
         trailing: currencyPicker(
           settings.detectedCurrency,
-          [for (final r in s.rates.rates) r.currency],
+          [
+            for (final c in s.rates.allCurrencies)
+              if (c != settings.homeCurrency || c == settings.detectedCurrency) c,
+          ],
           s.location.pickManually,
           flags: true,
         ),
@@ -269,6 +284,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         trailing: PLToggle(value: s.theme.isDark, onChanged: (_) => s.theme.toggle()),
       ),
       ..._accessibility(settings, p),
+      const FaqSection(),
+      const SizedBox(height: 12),
       // History is only saved for logged-in users, so its settings are theirs only.
       if (!guest)
         _SettingTile(

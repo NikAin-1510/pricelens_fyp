@@ -32,9 +32,7 @@ class HistoryRecord {
   /// Amount in [fromCurrency] as typed, for entries that can be edited.
   final double? amount;
 
-  /// The exchange rate used: its document id and units of [fromCurrency]
-  /// per 1 MYR. Null for MYR.
-  final String? rateId;
+  /// The exchange rate used: units of [fromCurrency] per 1 MYR. Null for MYR.
   final double? rate;
 
   /// The shop and checkout a cart purchase came from.
@@ -53,7 +51,6 @@ class HistoryRecord {
     required this.tripId,
     this.shop,
     this.amount,
-    this.rateId,
     this.rate,
     this.shopId,
     this.checkoutId,
@@ -78,14 +75,13 @@ class HistoryRecord {
     tripId: tripId ?? this.tripId,
     shop: shop ?? this.shop,
     amount: amount ?? this.amount,
-    rateId: rateId,
     rate: rate,
     shopId: shopId,
     checkoutId: checkoutId,
   );
 
   /// The same record converted with another rate (null for MYR).
-  HistoryRecord withRate(String? rateId, double? rate) => HistoryRecord(
+  HistoryRecord withRate(double? rate) => HistoryRecord(
     id: id,
     from: from,
     fromCurrency: fromCurrency,
@@ -97,7 +93,6 @@ class HistoryRecord {
     tripId: tripId,
     shop: shop,
     amount: amount,
-    rateId: rateId,
     rate: rate,
     shopId: shopId,
     checkoutId: checkoutId,
@@ -116,7 +111,6 @@ extension HistoryRecordMap on HistoryRecord {
     'shop': shop,
     'tripId': tripId,
     'amount': amount,
-    'rateId': rateId,
     'rate': rate,
     'shopId': shopId,
     'checkoutId': checkoutId,
@@ -135,7 +129,6 @@ extension HistoryRecordMap on HistoryRecord {
     shop: map['shop'] as String?,
     tripId: map['tripId'] as String? ?? '',
     amount: (map['amount'] as num?)?.toDouble(),
-    rateId: map['rateId'] as String?,
     rate: (map['rate'] as num?)?.toDouble(),
     shopId: map['shopId'] as String?,
     checkoutId: map['checkoutId'] as String?,

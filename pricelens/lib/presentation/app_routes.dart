@@ -10,9 +10,15 @@ import 'profile.dart';
 import 'scan.dart';
 import 'splash.dart';
 
-/// Route table + navigation rules:
-/// tabs reset the stack, other screens are pushed, and going to a screen
-/// that is already open pops back to it instead of stacking a duplicate.
+/// Every screen of the app and how to move between them.
+///
+/// Rules:
+/// * The four tabs of the bottom bar (Home, Insights, History, Profile)
+///   replace the whole stack, so Back never walks through old tabs.
+/// * Other screens (Scan, Manual input, Cart, Login) open on top of the
+///   current one and Back closes them.
+/// * Going to a screen that is already open goes back to it instead of
+///   opening a second copy.
 class AppRoutes {
   AppRoutes._();
 
@@ -23,10 +29,10 @@ class AppRoutes {
   static const String cart = '/cart';
   static const String history = '/history';
   static const String insights = '/insights';
-  static const String account = '/account';
+  static const String profile = '/profile';
   static const String auth = '/auth';
 
-  static const Set<String> tabs = {home, insights, history, account};
+  static const Set<String> tabs = {home, insights, history, profile};
 
   static final RouteStackObserver observer = RouteStackObserver();
 
@@ -41,7 +47,7 @@ class AppRoutes {
     cart: (_) => const CartScreen(),
     history: (_) => const HistoryScreen(),
     insights: (_) => const InsightsScreen(),
-    account: (_) => const ProfileScreen(),
+    profile: (_) => const ProfileScreen(),
     auth: (_) => const AuthScreen(),
   };
 
@@ -57,8 +63,10 @@ class AppRoutes {
     );
   }
 
+  /// Opens [route] following the rules above.
   static void go(BuildContext context, String route) => goWith(Navigator.of(context), route);
 
+  /// Same as [go], for code that has a navigator but no context.
   static void goWith(NavigatorState navigator, String route) {
     if (tabs.contains(route)) {
       if (observer.stack.length == 1 && observer.stack.last == route) return;

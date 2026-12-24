@@ -5,7 +5,6 @@ import 'package:flutter/foundation.dart';
 import '../data/currency_data.dart';
 import '../data/user_store.dart';
 import '../models/checkout.dart';
-import '../models/exchange_rate.dart';
 import '../models/history_record.dart';
 import '../models/shop.dart';
 import '../models/trip.dart';
@@ -74,7 +73,7 @@ class HistoryService extends ChangeNotifier {
     if (uid == null) return null;
     _counter++;
     final now = DateTime.now();
-    final rate = _rateFor(uid, fromCurrency);
+    final rate = _rateFor(fromCurrency);
     final record = HistoryRecord(
       id: 'rec-${now.millisecondsSinceEpoch}-$_counter',
       from: from,
@@ -87,8 +86,7 @@ class HistoryService extends ChangeNotifier {
       shop: shop,
       tripId: tripId ?? _trips.activeTripId,
       amount: amount,
-      rateId: rate?.id,
-      rate: rate?.rate,
+      rate: rate,
       shopId: shopId,
       checkoutId: checkoutId,
     );
@@ -145,8 +143,7 @@ class HistoryService extends ChangeNotifier {
     final uid = _uid;
     if (uid != null && before != null && before.fromCurrency != record.fromCurrency) {
       // A new currency means today's rate for it was used.
-      final rate = _rateFor(uid, record.fromCurrency);
-      record = record.withRate(rate?.id, rate?.rate);
+      record = record.withRate(_rateFor(record.fromCurrency));
     }
     _records = [for (final r in _records) r.id == record.id ? record : r];
     notifyListeners();
@@ -167,23 +164,12 @@ class HistoryService extends ChangeNotifier {
     if (uid != null) _store.deleteRecords(uid, ids);
   }
 
-  /// Saves today's rate of [currency] (per 1 MYR) and returns it, so the
-  /// record shows which rate converted it. Null for MYR or unknown rates.
-  ExchangeRate? _rateFor(String uid, String currency) {
+  /// Today's rate of [currency] per 1 MYR, kept on the record so it shows
+  /// which rate converted it. Null for MYR or unknown rates.
+  double? _rateFor(String currency) {
     if (currency == CurrencyData.home) return null;
     final perMyr = _rates.rateOf(currency)?.rate;
-    if (perMyr == null || perMyr <= 0) return null;
-    final at = _rates.updatedAt ?? DateTime.now();
-    final rate = ExchangeRate(
-      id: ExchangeRate.idFor(CurrencyData.home, currency, at),
-      base: CurrencyData.home,
-      target: currency,
-      rate: perMyr,
-      source: _rates.source,
-      fetchedAt: at,
-    );
-    _store.saveRate(rate);
-    return rate;
+    return perMyr == null || perMyr <= 0 ? null : perMyr;
   }
 
   void remove(String id) {

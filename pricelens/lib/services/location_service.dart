@@ -32,7 +32,7 @@ class LocationService extends ChangeNotifier {
   String? get problem => _problem;
 
   /// True when the user is in their home country (no foreign currency).
-  bool get atHome => _country != null && CurrencyData.currencyOfCountry(_country!) == CurrencyData.home;
+  bool get atHome => _country != null && CurrencyData.currencyOfCountry(_country!) == _settings.homeCurrency;
 
   Future<void> detect() async {
     if (_detecting) return;
@@ -49,7 +49,7 @@ class LocationService extends ChangeNotifier {
         final currency = CurrencyData.currencyOfCountry(code);
         if (currency == null) {
           _problem = 'No supported currency here';
-        } else if (currency != CurrencyData.home && _settings.gps) {
+        } else if (currency != _settings.homeCurrency && _settings.gps) {
           _settings.detectedCurrency = currency;
         }
       }

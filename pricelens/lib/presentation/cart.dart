@@ -7,8 +7,10 @@ import 'formatters.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-/// Self-cashier cart: scan as you go, then checkout deducts each item
-/// from the budget of the trip it is assigned to.
+/// Cart page: items added from the scanner or the keypad.
+///
+/// Each item belongs to a trip. Checkout saves the purchase and takes each
+/// item from the budget of its trip.
 class CartScreen extends StatelessWidget {
   const CartScreen({super.key});
 
@@ -200,7 +202,7 @@ class CartScreen extends StatelessWidget {
                 label: s.auth.isGuest ? 'Log in to checkout' : 'Checkout',
                 icon: Icons.check_circle_outline,
                 onTap: () => s.auth.isGuest
-                    ? AppRoutes.go(context, AppRoutes.account)
+                    ? AppRoutes.go(context, AppRoutes.profile)
                     : showPLSheet<void>(context, builder: (_) => const _CheckoutSheet()),
               ),
             ),

@@ -11,7 +11,12 @@ import 'widgets.dart';
 
 enum _KindFilter { all, purchases, checks }
 
-/// Saved conversions & purchases, filterable by trip and type.
+/// History page: every saved price check and purchase, newest first.
+///
+/// The list can be filtered by trip and by type (purchases or price checks).
+/// A price check can be added to the cart again, and any entry can be
+/// deleted. Old entries are removed by auto-clear (set in Profile). Guests
+/// have no history, so they see a lock card instead.
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key});
 
@@ -157,7 +162,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           color: p.soft,
           borderColor: p.softBorder,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          onTap: () => AppRoutes.go(context, AppRoutes.account),
+          onTap: () => AppRoutes.go(context, AppRoutes.profile),
           child: Row(
             children: [
               Expanded(
@@ -357,27 +362,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(32, 0, 32, kNavClearance),
-          child: Center(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-              decoration: BoxDecoration(
-                color: p.isDark ? const Color(0xE6080E28) : const Color(0xF2FFFFFF),
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: p.isDark ? Brand.cyan.withValues(alpha: 0.25) : const Color(0xFFDBEAFE)),
-                boxShadow: [
-                  BoxShadow(
-                    color: p.isDark ? Brand.cyan.withValues(alpha: 0.1) : Brand.blue.withValues(alpha: 0.08),
-                    blurRadius: 28,
-                    offset: const Offset(0, 8),
-                  ),
-                ],
-              ),
-              child: const GuestLock(
-                title: 'History not saved',
-                message:
-                    'As a guest, your scans are never saved. Log in to keep a full history of every conversion across devices.',
-                showContinue: true,
-              ),
+          child: const Center(
+            child: GuestLock(
+              title: 'History not saved',
+              message:
+                  'As a guest, your scans are never saved. Log in to keep a full history of every conversion across devices.',
             ),
           ),
         ),

@@ -5,13 +5,12 @@ import 'package:flutter/foundation.dart';
 
 import '../models/cart_item.dart';
 import '../models/checkout.dart';
-import '../models/exchange_rate.dart';
 import '../models/history_record.dart';
 import '../models/shop.dart';
 import '../models/trip.dart';
 
-/// Per-account data: profile, trips and history. The app uses
-/// [FirestoreUserStore]; tests use an in-memory version.
+/// Per-account data: profile, trips and history, kept in
+/// [FirestoreUserStore].
 ///
 /// Writes return straight away. Firestore keeps them on the device and
 /// uploads them when there is a connection.
@@ -52,9 +51,6 @@ abstract class UserStore {
 
   /// Deletes a trip's shops and checkouts.
   void deleteTripData(String uid, String tripId);
-
-  /// Rates are shared by every account.
-  void saveRate(ExchangeRate rate);
 }
 
 /// Cloud Firestore layout:
@@ -64,11 +60,8 @@ abstract class UserStore {
 ///   users/{uid}/shops/{id}       a shop visited on a trip
 ///   users/{uid}/checkouts/{id}   a confirmed cart and its items
 ///   users/{uid}/history/{id}     one conversion or purchase
-///   exchangeRates/{id}           a day's rate used by saved records
 class FirestoreUserStore implements UserStore {
-  final FirebaseFirestore _db;
-
-  FirestoreUserStore({FirebaseFirestore? db}) : _db = db ?? FirebaseFirestore.instance;
+  final FirebaseFirestore _db = FirebaseFirestore.instance;
 
   DocumentReference<Map<String, dynamic>> _user(String uid) => _db.collection('users').doc(uid);
 
@@ -91,7 +84,9 @@ class FirestoreUserStore implements UserStore {
       .orderBy('startedAt')
       .snapshots()
       .where((s) => s.docs.isNotEmpty || !s.metadata.isFromCache)
-      .map((s) => [for (final d in s.docs) TripMap.fromMap(d.id, _dates(d.data()))]);
+      .map((s) => [for (final d in s.docs) TripMap.fromMap(d.id, _dates(d.data()))])
+      // A refused read (e.g. right after logging out) keeps the trips shown.
+      .handleError(_log);
 
   @override
   void saveTrip(String uid, Trip trip) =>
@@ -136,7 +131,8 @@ class FirestoreUserStore implements UserStore {
       .collection('history')
       .orderBy('timestamp', descending: true)
       .snapshots()
-      .map((s) => [for (final d in s.docs) HistoryRecordMap.fromMap(d.id, _dates(d.data()))]);
+      .map((s) => [for (final d in s.docs) HistoryRecordMap.fromMap(d.id, _dates(d.data()))])
+      .handleError(_log);
 
   @override
   void saveRecord(String uid, HistoryRecord record) =>
@@ -177,10 +173,6 @@ class FirestoreUserStore implements UserStore {
       );
     }
   }
-
-  @override
-  void saveRate(ExchangeRate rate) =>
-      _send(_db.collection('exchangeRates').doc(rate.id).set(rate.toMap(), SetOptions(merge: true)));
 
   /// Firestore stores dates as [Timestamp]; the models use [DateTime].
   static Map<String, Object?> _dates(Map<String, dynamic> data) => {

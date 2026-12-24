@@ -55,7 +55,6 @@ class _PriceLensAppState extends State<PriceLensApp> {
         listenable: Listenable.merge([_services.theme, settings]),
         builder: (context, _) {
           final font = settings.dyslexiaFont ? AccessibilityLayer.dyslexiaFont : null;
-          Brand.colorSafe = settings.colorBlindSafe;
           return MaterialApp(
             title: 'PriceLens',
             debugShowCheckedModeBanner: false,

@@ -9,8 +9,10 @@ import 'formatters.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-/// Keypad calculator for prices the camera can't read. Works offline
-/// (uses cached rates) and adds straight to the cart.
+/// Manual input page: a keypad for prices the camera can't read.
+///
+/// Works offline with the saved rates and adds the price straight to the
+/// cart.
 class ManualInputScreen extends StatefulWidget {
   const ManualInputScreen({super.key});
 
@@ -388,7 +390,6 @@ class _ManualInputScreenState extends State<ManualInputScreen> {
       ),
       child: Material(
         color: p.isDark ? const Color(0xFF0B1330) : Colors.white,
-        elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
           side: BorderSide(color: p.successBorder),

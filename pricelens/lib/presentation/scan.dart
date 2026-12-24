@@ -10,6 +10,7 @@ import '../services/app_services.dart';
 import '../services/speech_service.dart';
 import 'app_routes.dart';
 import 'formatters.dart';
+import 'help.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -18,13 +19,18 @@ enum _ScanState { scanning, detected, addedFlash }
 /// Size of the scan frame.
 const Size _kFrameSize = Size(290, 165);
 
-/// Price-tag scanner. [ScanService] reads the live camera feed; once the same price
-/// has been read twice in a row (the progress bar), it is accepted.
+/// Scan page: reads price tags with the camera and converts them.
 ///
-/// Normal mode: shows the detected price and lets the user add it or skip.
-/// Cart Mode: every detected price is added automatically, then scanning resumes.
-/// Scanning pauses while another screen (cart, manual input) is on top, and the
-/// camera is released when the app goes to the background.
+/// [ScanService] reads text from the live camera picture. A price is
+/// accepted once it is read the same way twice in a row (the progress bar).
+///
+/// * Normal mode: shows the price in ringgit and lets the user add it to
+///   the cart or skip it.
+/// * Cashier mode: every price found goes straight into the cart, then
+///   scanning carries on.
+///
+/// Scanning pauses while another screen (cart, manual input) is on top,
+/// and the camera is let go when the app goes to the background.
 class ScanScreen extends StatefulWidget {
   const ScanScreen({super.key});
 
@@ -48,7 +54,7 @@ class _ScanScreenState extends State<ScanScreen> with TickerProviderStateMixin, 
   /// 0 → 1 while a price is being confirmed.
   late final AnimationController _progress = AnimationController(vsync: this);
 
-  bool _cartMode = false;
+  bool _cashierMode = false;
   _ScanState _state = _ScanState.scanning;
   DetectedPrice? _detected;
 
@@ -220,7 +226,7 @@ class _ScanScreenState extends State<ScanScreen> with TickerProviderStateMixin, 
     // A short vibration tells the user a price was found without looking.
     HapticFeedback.mediumImpact();
     if (_s.settings.readAloud) _speakDetected();
-    if (_cartMode) {
+    if (_cashierMode) {
       _addDetectedToCart();
       _handled = price;
       _framesAway = 0;
@@ -265,8 +271,8 @@ class _ScanScreenState extends State<ScanScreen> with TickerProviderStateMixin, 
     });
   }
 
-  void _setCartMode(bool on) {
-    _cartMode = on;
+  void _setCashierMode(bool on) {
+    _cashierMode = on;
     _handled = null;
     _startScan();
   }
@@ -294,7 +300,7 @@ class _ScanScreenState extends State<ScanScreen> with TickerProviderStateMixin, 
                   _modePill(),
                   const SizedBox(height: 10),
                   _modeButtons(),
-                  if (_cartMode) ...[const SizedBox(height: 10), _tripPicker()],
+                  if (_cashierMode) ...[const SizedBox(height: 10), _tripPicker()],
                   const SizedBox(height: 10),
                   _statusPill(),
                 ],
@@ -302,16 +308,27 @@ class _ScanScreenState extends State<ScanScreen> with TickerProviderStateMixin, 
               Center(
                 child: Transform.translate(offset: const Offset(0, -20), child: _frame(found)),
               ),
+              if (_state == _ScanState.scanning && _candidate == null && camera != null)
+                Center(
+                  child: Transform.translate(offset: Offset(0, _kFrameSize.height / 2 + 16), child: _aimHint()),
+                ),
               if (reading) Positioned(left: 48, right: 48, bottom: 180, child: _progressBar()),
-              if (_cartMode && _s.cart.count > 0 && _state == _ScanState.scanning)
+              if (_cashierMode && _s.cart.count > 0 && _state == _ScanState.scanning)
                 Positioned(left: 0, right: 0, bottom: 130, child: Center(child: _cartCountPill())),
-              if (!_cartMode && _state == _ScanState.detected && _detected != null)
+              if (!_cashierMode && _state == _ScanState.detected && _detected != null)
                 Positioned(left: 0, right: 0, bottom: 0, child: _resultSheet()),
             ],
           ),
         ),
       ),
     );
+  }
+
+  /// Pauses scanning while the how-to guide is open.
+  Future<void> _showGuide() async {
+    _s.scanner.reading = false;
+    await showScanGuide(context);
+    if (mounted && _state == _ScanState.scanning) _s.scanner.reading = true;
   }
 
   Widget _header() {
@@ -329,6 +346,14 @@ class _ScanScreenState extends State<ScanScreen> with TickerProviderStateMixin, 
           const Spacer(),
           const PriceLensLogo(size: 18),
           const Spacer(),
+          CircleIconButton(
+            icon: Icons.info_outline,
+            size: 40,
+            background: const Color(0x8C000000),
+            color: Colors.white,
+            onTap: _showGuide,
+          ),
+          const SizedBox(width: 8),
           Stack(
             clipBehavior: Clip.none,
             children: [
@@ -404,10 +429,10 @@ class _ScanScreenState extends State<ScanScreen> with TickerProviderStateMixin, 
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         chip(
-          icon: _cartMode ? Icons.bolt : Icons.bolt_outlined,
-          label: 'Cart Mode ${_cartMode ? 'ON' : 'OFF'}',
-          on: _cartMode,
-          onTap: () => _setCartMode(!_cartMode),
+          icon: _cashierMode ? Icons.bolt : Icons.bolt_outlined,
+          label: 'Cashier Mode ${_cashierMode ? 'ON' : 'OFF'}',
+          on: _cashierMode,
+          onTap: () => _setCashierMode(!_cashierMode),
         ),
         const SizedBox(width: 8),
         chip(
@@ -456,7 +481,7 @@ class _ScanScreenState extends State<ScanScreen> with TickerProviderStateMixin, 
                 ? 'Starting camera…'
                 : _candidate != null
                 ? 'Reading price… hold steady'
-                : 'Scan price tag · point the camera at a price'),
+                : 'Looking for a price…'),
     };
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 24),
@@ -466,6 +491,32 @@ class _ScanScreenState extends State<ScanScreen> with TickerProviderStateMixin, 
         text,
         textAlign: TextAlign.center,
         style: const TextStyle(fontSize: 12, color: Colors.white),
+      ),
+    );
+  }
+
+  /// Tells the user what to do while nothing has been read yet.
+  Widget _aimHint() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      decoration: BoxDecoration(color: const Color(0x99000000), borderRadius: BorderRadius.circular(14)),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.center_focus_strong_outlined, size: 16, color: Brand.cyan),
+              const SizedBox(width: 8),
+              const Text(
+                'Point the camera at a price tag',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          const Text('Fit the price inside the box', style: TextStyle(fontSize: 11, color: Colors.white70)),
+        ],
       ),
     );
   }
@@ -799,14 +850,14 @@ class _ScanScreenState extends State<ScanScreen> with TickerProviderStateMixin, 
             const SizedBox(height: 14),
             Center(
               child: GestureDetector(
-                onTap: () => _setCartMode(true),
+                onTap: () => _setCashierMode(true),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(Icons.bolt, size: 12, color: Brand.cyan.withValues(alpha: 0.7)),
                     const SizedBox(width: 4),
                     Text(
-                      'Enable Cart Mode to auto-add without tapping',
+                      'Enable Cashier Mode to auto-add without tapping',
                       style: TextStyle(fontSize: 10, color: Brand.cyan.withValues(alpha: 0.7)),
                     ),
                   ],

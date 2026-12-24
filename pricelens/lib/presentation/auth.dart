@@ -8,8 +8,11 @@ import 'widgets.dart';
 
 enum _Mode { login, register, reset }
 
-/// Log in with email or Google, register, or reset a forgotten password —
-/// or continue as a guest, who can scan and convert but has nothing saved.
+/// Login page.
+///
+/// Users can log in with email or Google, create an account, or get a
+/// password reset email. They can also continue as a guest: guests can scan
+/// and convert prices, but nothing is saved.
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key});
 
@@ -39,8 +42,8 @@ class _AuthScreenState extends State<AuthScreen> {
     super.dispose();
   }
 
-  /// Opened from the Account tab (back arrow) or straight after the splash.
-  bool get _fromAccount => AppRoutes.observer.stack.contains(AppRoutes.account);
+  /// Opened from the Profile tab (back arrow) or straight after the splash.
+  bool get _fromProfile => AppRoutes.observer.stack.contains(AppRoutes.profile);
 
   void _switchMode(_Mode mode) => setState(() {
     _mode = mode;
@@ -74,6 +77,14 @@ class _AuthScreenState extends State<AuthScreen> {
       if (_mode == _Mode.reset) {
         setState(() => _busy = false);
       } else {
+        if (_mode == _Mode.register) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              duration: const Duration(seconds: 6),
+              content: Text('Account created. We sent a link to ${_email.text.trim()} to confirm your email.'),
+            ),
+          );
+        }
         _leave();
       }
     } on AuthException catch (e) {
@@ -105,7 +116,7 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
-  void _leave() => AppRoutes.go(context, _fromAccount ? AppRoutes.account : AppRoutes.home);
+  void _leave() => AppRoutes.go(context, _fromProfile ? AppRoutes.profile : AppRoutes.home);
 
   @override
   Widget build(BuildContext context) {
@@ -117,7 +128,7 @@ class _AuthScreenState extends State<AuthScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AppHeader(showBack: _fromAccount),
+          AppHeader(showBack: _fromProfile),
           Expanded(
             child: ListView(
               padding: EdgeInsets.fromLTRB(20, 8, 20, 24 + keyboard),
@@ -184,7 +195,7 @@ class _AuthScreenState extends State<AuthScreen> {
         _label('NAME', p),
         PLTextField(
           controller: _name,
-          hint: 'Your name',
+          hint: 'Enter your name',
           textInputAction: TextInputAction.next,
           autofillHints: const [AutofillHints.name],
         ),
@@ -193,7 +204,7 @@ class _AuthScreenState extends State<AuthScreen> {
       _label('EMAIL', p),
       PLTextField(
         controller: _email,
-        hint: 'you@example.com',
+        hint: 'Enter your email',
         keyboardType: TextInputType.emailAddress,
         textInputAction: _mode == _Mode.reset ? TextInputAction.done : TextInputAction.next,
         autofillHints: const [AutofillHints.email],
@@ -204,7 +215,9 @@ class _AuthScreenState extends State<AuthScreen> {
         _label('PASSWORD', p),
         PLTextField(
           controller: _password,
-          hint: _mode == _Mode.register ? 'At least ${AuthService.minPasswordLength} characters' : 'Your password',
+          hint: _mode == _Mode.register
+              ? 'At least ${AuthService.minPasswordLength} characters'
+              : 'Enter your password',
           obscureText: !_showPassword,
           suffix: passwordToggle,
           textInputAction: _mode == _Mode.register ? TextInputAction.next : TextInputAction.done,
@@ -217,7 +230,7 @@ class _AuthScreenState extends State<AuthScreen> {
         _label('CONFIRM PASSWORD', p),
         PLTextField(
           controller: _confirm,
-          hint: 'Type it again',
+          hint: 'Re-type your password',
           obscureText: !_showPassword,
           textInputAction: TextInputAction.done,
           onSubmitted: (_) => _submit(auth),

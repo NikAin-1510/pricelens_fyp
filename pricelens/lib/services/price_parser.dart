@@ -16,7 +16,8 @@ class OcrLine {
 ///     largest text on a tag.
 ///  3. The currency comes from the symbol on that line, else from a symbol
 ///     anywhere on the tag, else from [fallbackCurrency] (the GPS currency).
-///  4. A plain "$" means the local dollar: SGD or BND when the GPS currency
+///  4. Barcode stripes are skipped, so a tall barcode is never taken for the price.
+///  5. A plain "$" means the local dollar: SGD or BND when the GPS currency
 ///     is one of those, otherwise USD.
 class PriceParser {
   PriceParser._();
@@ -31,6 +32,8 @@ class PriceParser {
     (RegExp(r'\bRM(?=\s?\d)|\bMYR\b'), 'MYR'),
     (RegExp(r'฿|\bTHB\b|\bBaht\b', caseSensitive: false), 'THB'),
     (RegExp(r'₱|\bPHP\b', caseSensitive: false), 'PHP'),
+    // Philippine shelf tags often print the peso as a plain "P" (P 53.00).
+    (RegExp(r'\bP(?=\s?\d)'), 'PHP'),
     (RegExp(r'₫|(?<=\d\s?)đ|\bVND\b', caseSensitive: false), 'VND'),
     (RegExp(r'៛|\bKHR\b|\bRiels?\b', caseSensitive: false), 'KHR'),
     (RegExp(r'₭|\bLAK\b|\bKip\b', caseSensitive: false), 'LAK'),
@@ -50,6 +53,9 @@ class PriceParser {
 
   static const int _maxWholeDigits = 9;
 
+  /// Barcode stripes that OCR reads as a row of 1s, Is and |s.
+  static final RegExp _barcode = RegExp(r'^[\s1Il|!\[\]]{5,}$');
+
   static DetectedPrice? parse(List<OcrLine> lines, {required String fallbackCurrency}) {
     String? resolve(String? currency) =>
         currency == _plainDollar ? (_dollarCurrencies.contains(fallbackCurrency) ? fallbackCurrency : 'USD') : currency;
@@ -57,6 +63,7 @@ class PriceParser {
 
     ({String display, String? currency, double height})? best;
     for (final line in lines) {
+      if (_barcode.hasMatch(line.text)) continue;
       final symbol = _currencyIn(line.text);
       var numbers = _number.allMatches(line.text).toList();
       if (symbol != null) {

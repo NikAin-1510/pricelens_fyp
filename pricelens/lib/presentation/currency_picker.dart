@@ -59,7 +59,7 @@ class _CurrencyPickerScreenState extends State<CurrencyPickerScreen> {
         builder: (context, _) {
           final p = Palette.of(context);
           final q = _query.text.trim().toLowerCase();
-          // The home currency (MYR) can't be a "foreign rate" on Home.
+          // Ringgit can't be listed as a foreign rate on Home.
           final all = [
             for (final c in CurrencyData.currencies)
               if (!(widget.manage && c.code == CurrencyData.home)) c,

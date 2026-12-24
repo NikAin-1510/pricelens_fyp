@@ -16,11 +16,14 @@ import 'rates_api.dart';
 /// connection comes back, when the app is reopened, and every 2 minutes
 /// while it is on screen). Offline, the saved rates are used; on a first
 /// launch without internet, the built-in rates are used.
+///
+/// The main source, Bank Negara's rates on OpenDOSM, changes three times on
+/// working days; checking every 2 minutes picks each release up quickly.
 class RatesService extends ChangeNotifier {
-  /// The free provider allows about 60 downloads an hour.
+  /// How often the providers are checked for new rates.
   static const Duration refreshInterval = Duration(minutes: 2);
 
-  /// Rates older than this are no longer called live.
+  /// Rates not confirmed for this long are no longer called live.
   static const Duration _liveFor = Duration(minutes: 10);
   static const String _cacheKey = 'rates_cache';
 
@@ -29,6 +32,7 @@ class RatesService extends ChangeNotifier {
 
   Map<String, double> _perMyr = CurrencyData.fallbackRates;
   DateTime? _updatedAt;
+  DateTime? _checkedAt;
   String? _source;
   bool _online = true;
   bool _refreshing = false;
@@ -55,11 +59,11 @@ class RatesService extends ChangeNotifier {
   /// Whether the device has a network connection.
   bool get online => _online;
 
-  /// Whether the rates in use are only minutes old. False when offline or
-  /// when only a daily provider could be reached.
+  /// Whether the rates in use were confirmed as the newest a provider has
+  /// within the last few minutes. False when offline.
   bool get live {
-    final updated = _updatedAt;
-    return _online && updated != null && DateTime.now().difference(updated) < _liveFor;
+    final checked = _checkedAt;
+    return _online && checked != null && DateTime.now().difference(checked) < _liveFor;
   }
 
   /// True while a download is in progress.
@@ -102,10 +106,10 @@ class RatesService extends ChangeNotifier {
     _notify();
     final snapshot = await _api.fetch(CurrencyData.codes);
     _refreshing = false;
-    // A backup provider may be behind the rates already in use.
-    final current = _updatedAt;
-    if (snapshot != null && (current == null || !snapshot.updatedAt.isBefore(current))) {
-      _apply(snapshot.perMyr, snapshot.updatedAt, snapshot.source);
+    if (snapshot != null) {
+      // A currency missing from this download keeps its last saved rate.
+      _apply({..._perMyr, ...snapshot.perMyr}, snapshot.updatedAt, snapshot.source);
+      _checkedAt = DateTime.now();
       await _saveCache();
     }
     _notify();

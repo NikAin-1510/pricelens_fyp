@@ -26,9 +26,14 @@ enum _Range {
 
 enum _Segment { used, left }
 
-/// Per-trip spending: budget remaining, used vs left, daily bars,
-/// breakdowns and the list of purchases. Only purchases (cart checkouts and
-/// manual expenses) deduct the budget — price checks don't.
+/// Insights page: spending per trip.
+///
+/// Shows the trip's budget left, used vs left, a bar chart per day,
+/// spending by shop and by currency, and the list of purchases. Users can
+/// create, switch and edit trips here and add cash expenses by hand.
+///
+/// Only purchases (cart checkouts and manual expenses) take money from the
+/// budget; price checks don't. Guests see a lock card instead.
 class InsightsScreen extends StatefulWidget {
   const InsightsScreen({super.key});
 
@@ -83,7 +88,8 @@ class _InsightsScreenState extends State<InsightsScreen> {
                           child: GuestLock(
                             title: 'Insights need an account',
                             message:
-                                'Trips and budgets are saved to your account. Log in so PriceLens can track each trip.',
+                                'Trips and budgets are saved to your account. '
+                                'Log in so PriceLens can track each trip.',
                           ),
                         ),
                       )
@@ -1137,7 +1143,6 @@ class _TripPickerSheetState extends State<_TripPickerSheet> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: PLCard(
-        radius: 16,
         padding: const EdgeInsets.all(12),
         color: selected ? p.soft : p.card,
         borderColor: selected ? p.accent : p.cardBorder,

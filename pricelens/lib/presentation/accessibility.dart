@@ -15,7 +15,6 @@ class AccessibilityLayer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget app = child;
-    // Colours are switched in [Brand] itself, before the app builds.
     if (settings.visionSupport) {
       // 30% bigger than the phone's own text size, bold, stronger contrast.
       final media = MediaQuery.of(context);

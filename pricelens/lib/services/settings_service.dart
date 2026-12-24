@@ -8,15 +8,15 @@ class SettingsService extends ChangeNotifier {
   /// Foreign currency at the current location (GPS or picked by hand).
   String _detectedCurrency = 'IDR';
 
-  /// The user's own currency that prices are converted into.
-  String _homeCurrency = 'MYR';
+  /// The user's own currency that prices are converted into. New users and
+  /// guests start with the US dollar until they pick their own.
+  String _homeCurrency = 'USD';
   bool _gps = true;
   bool _autoClear = true;
   int _retentionDays = 30;
   bool _visionSupport = false;
   bool _readAloud = false;
   bool _dyslexiaFont = false;
-  bool _colorBlindSafe = false;
 
   /// Currencies listed under "Exchange rates" on Home, in the user's order.
   List<String> _homeRates = [
@@ -45,10 +45,6 @@ class SettingsService extends ChangeNotifier {
   /// Uses the OpenDyslexic font with wider spacing.
   bool get dyslexiaFont => _dyslexiaFont;
 
-  /// Colour-blind friendly palette: few colours, blue and orange instead
-  /// of red and green.
-  bool get colorBlindSafe => _colorBlindSafe;
-
   List<String> get homeRates => List.unmodifiable(_homeRates);
 
   set homeRates(List<String> value) => _update('homeRates', () => _homeRates = List.of(value));
@@ -65,7 +61,6 @@ class SettingsService extends ChangeNotifier {
   set visionSupport(bool value) => _update('visionSupport', () => _visionSupport = value);
   set readAloud(bool value) => _update('readAloud', () => _readAloud = value);
   set dyslexiaFont(bool value) => _update('dyslexiaFont', () => _dyslexiaFont = value);
-  set colorBlindSafe(bool value) => _update('colorBlindSafe', () => _colorBlindSafe = value);
 
   Future<void> _load() async {
     try {
@@ -78,7 +73,6 @@ class SettingsService extends ChangeNotifier {
       _visionSupport = p.getBool('visionSupport') ?? _visionSupport;
       _readAloud = p.getBool('readAloud') ?? _readAloud;
       _dyslexiaFont = p.getBool('dyslexiaFont') ?? _dyslexiaFont;
-      _colorBlindSafe = p.getBool('colorBlindSafe') ?? _colorBlindSafe;
       final saved = p.getStringList('homeRates');
       if (saved != null) _homeRates = saved.where(CurrencyData.codes.contains).toList();
       notifyListeners();
@@ -101,18 +95,17 @@ class SettingsService extends ChangeNotifier {
       'visionSupport' => _visionSupport,
       'readAloud' => _readAloud,
       'dyslexiaFont' => _dyslexiaFont,
-      'colorBlindSafe' => _colorBlindSafe,
       'homeRates' => _homeRates,
       _ => null,
     };
     switch (value) {
-      case bool v:
+      case final bool v:
         p.setBool(key, v);
-      case int v:
+      case final int v:
         p.setInt(key, v);
-      case String v:
+      case final String v:
         p.setString(key, v);
-      case List<String> v:
+      case final List<String> v:
         p.setStringList(key, v);
     }
   }

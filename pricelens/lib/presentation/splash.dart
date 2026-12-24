@@ -46,7 +46,7 @@ class _SplashScreenState extends State<SplashScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const PriceLensWordmark(width: 272),
+                const PriceLensWordmark(),
                 const SizedBox(height: 32),
                 const Text('Scan prices · Convert instantly', style: TextStyle(fontSize: 13, color: Color(0xFF4A6899))),
                 const SizedBox(height: 48),

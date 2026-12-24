@@ -1,39 +1,33 @@
 import 'package:flutter/material.dart';
 
 /// Brand colours of the PriceLens blue palette.
-///
-/// With [colorSafe] on, the app uses a small colour-blind friendly set
-/// (Okabe-Ito): blues for normal and good states, orange for warnings, and
-/// no red/green pairs.
 class Brand {
   Brand._();
 
-  /// Set from the colour-blind friendly setting before each build.
-  static bool colorSafe = false;
-
-  static bool get _s => colorSafe;
-
-  static Color get blue => _s ? const Color(0xFF0072B2) : const Color(0xFF2C6BED);
-  static Color get purple => _s ? const Color(0xFF005A8C) : const Color(0xFF7B3FE4);
-  static Color get violet => _s ? const Color(0xFF0072B2) : const Color(0xFF9D4EDD);
-  static Color get cyan => _s ? const Color(0xFF56B4E9) : const Color(0xFF4CC9F0);
-  static Color get green => _s ? const Color(0xFF56B4E9) : const Color(0xFF00D28C);
-  static Color get greenDark => _s ? const Color(0xFF0072B2) : const Color(0xFF0CA678);
-  static Color get red => _s ? const Color(0xFFD55E00) : const Color(0xFFD4183D);
+  static const Color blue = Color(0xFF2C6BED);
+  static const Color purple = Color(0xFF7B3FE4);
+  static const Color violet = Color(0xFF9D4EDD);
+  static const Color cyan = Color(0xFF4CC9F0);
+  static const Color green = Color(0xFF00D28C);
+  static const Color greenDark = Color(0xFF0CA678);
+  static const Color red = Color(0xFFD4183D);
   static const Color ink = Color(0xFF1A1A2E);
   static const Color night = Color(0xFF080E28);
 
   /// Primary buttons.
-  static LinearGradient get button => LinearGradient(colors: [blue, purple]);
+  static const LinearGradient button = LinearGradient(colors: [blue, purple]);
 
   /// Scan FAB, badges, avatar.
-  static LinearGradient get fab =>
-      LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [cyan, violet]);
-
-  static LinearGradient get overBudget => LinearGradient(
+  static const LinearGradient fab = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [red, _s ? const Color(0xFF8F3F00) : const Color(0xFF8A0E2A)],
+    colors: [cyan, violet],
+  );
+
+  static const LinearGradient overBudget = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [red, Color(0xFF8A0E2A)],
   );
 
   static ThemeData theme(Brightness brightness, {String? fontFamily}) {
@@ -49,7 +43,7 @@ class Brand {
   }
 }
 
-/// Theme-dependent surface & text colours, mirroring the prototype tokens.
+/// Surface and text colours for the light and dark (Aurora) themes.
 class Palette {
   final bool isDark;
 
@@ -91,15 +85,9 @@ class Palette {
   Color get muted => isDark
       ? (_hc ? const Color(0xFF9DB0D6) : const Color(0xFF2A4A7A))
       : (_hc ? const Color(0xFF55555F) : const Color(0xFFCCCCCC));
-  Color get dangerSoft => isDark
-      ? Brand.red.withValues(alpha: 0.12)
-      : (Brand.colorSafe ? const Color(0xFFFFF1E6) : const Color(0xFFFFF0F0));
-  Color get successSoft => isDark
-      ? Brand.green.withValues(alpha: 0.12)
-      : (Brand.colorSafe ? const Color(0xFFE6F2FA) : const Color(0xFFE3F7EF));
-  Color get successBorder => isDark
-      ? Brand.green.withValues(alpha: 0.35)
-      : (Brand.colorSafe ? const Color(0xFFB3D7EE) : const Color(0xFFBFE9D8));
+  Color get dangerSoft => isDark ? Brand.red.withValues(alpha: 0.12) : const Color(0xFFFFF0F0);
+  Color get successSoft => isDark ? Brand.green.withValues(alpha: 0.12) : const Color(0xFFE3F7EF);
+  Color get successBorder => isDark ? Brand.green.withValues(alpha: 0.35) : const Color(0xFFBFE9D8);
   Color get headerIcon => isDark
       ? (_hc ? const Color(0xFFC9D6F0) : const Color(0xFF5A85CC))
       : (_hc ? Colors.black : const Color(0xFF555555));
@@ -110,35 +98,22 @@ class Palette {
 class CurrencyBadgeColors {
   CurrencyBadgeColors._();
 
-  static Map<String, (Color, Color)> get _badges => {
-    'IDR': (const Color(0xFFE6F7FD), Brand.colorSafe ? Brand.blue : const Color(0xFF0E7FA6)),
-    'MYR': (const Color(0xFFEAF1FE), Brand.blue),
-    'SGD': (const Color(0xFFEAF1FE), Brand.blue),
-    'THB': (
-      Brand.colorSafe ? const Color(0xFFFFF1E6) : const Color(0xFFE3F7EF),
-      Brand.colorSafe ? const Color(0xFF9A4A00) : Brand.greenDark,
-    ),
-    'USD': (const Color(0xFFF1E9FC), Brand.purple),
+  static const Map<String, (Color, Color)> _badges = {
+    'IDR': (Color(0xFFE6F7FD), Color(0xFF0E7FA6)),
+    'MYR': (Color(0xFFEAF1FE), Brand.blue),
+    'SGD': (Color(0xFFEAF1FE), Brand.blue),
+    'THB': (Color(0xFFE3F7EF), Brand.greenDark),
+    'USD': (Color(0xFFF1E9FC), Brand.purple),
   };
 
-  /// Bar colours for the "By currency" breakdown. The colour-blind set
-  /// uses blue, orange, sky blue and dark orange, which stay distinct for
-  /// all types. THB matches its badge.
-  static Map<String, Color> get _bars => Brand.colorSafe
-      ? const {
-          'IDR': Color(0xFF0072B2),
-          'USD': Color(0xFFE69F00),
-          'SGD': Color(0xFF56B4E9),
-          'THB': Color(0xFF9A4A00),
-          'MYR': Color(0xFF7A7A7A),
-        }
-      : {
-          'IDR': Brand.blue,
-          'USD': Brand.purple,
-          'SGD': Brand.greenDark,
-          'THB': const Color(0xFFDF802C),
-          'MYR': Brand.cyan,
-        };
+  /// Bar colours for the "By currency" breakdown.
+  static const Map<String, Color> _bars = {
+    'IDR': Brand.blue,
+    'USD': Brand.purple,
+    'SGD': Brand.greenDark,
+    'THB': Color(0xFFDF802C),
+    'MYR': Brand.cyan,
+  };
 
   static (Color, Color) badge(String currency) => _badges[currency] ?? (const Color(0xFFEAF1FE), Brand.blue);
 

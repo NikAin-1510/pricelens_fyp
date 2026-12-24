@@ -73,7 +73,7 @@ class ScanService {
       await controller.initialize();
       await controller.setFlashMode(FlashMode.off);
       // Kept between scans: loading its models again is what makes a scan start slowly.
-      _recognizer ??= TextRecognizer(script: TextRecognitionScript.latin);
+      _recognizer ??= TextRecognizer();
       _camera = controller;
       await controller.startImageStream(_onImage);
     } catch (_) {

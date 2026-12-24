@@ -4,10 +4,10 @@ class AppUser {
   final String name;
   final String email;
 
-  /// True when the account signs in with Google instead of a password.
-  final bool viaGoogle;
+  /// True when the account has a PriceLens password, even if Google is linked too.
+  final bool hasPassword;
 
-  const AppUser({required this.uid, required this.name, required this.email, this.viaGoogle = false});
+  const AppUser({required this.uid, required this.name, required this.email, this.hasPassword = false});
 
   String get initial => name.isEmpty ? '?' : name[0].toUpperCase();
 }

@@ -5,8 +5,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import '../models/app_user.dart';
 import '../models/auth_exception.dart';
 
-/// Where accounts live. The app uses [FirebaseAuthSource]; tests use an
-/// in-memory version.
+/// Where accounts live: [FirebaseAuthSource].
 abstract class AuthSource {
   /// The signed-in account, or null for a guest.
   AppUser? get currentUser;
@@ -21,6 +20,9 @@ abstract class AuthSource {
   Future<AppUser> loginWithGoogle();
 
   Future<void> sendPasswordReset(String email);
+
+  /// Changes the signed-in user's password after checking [current].
+  Future<void> changePassword({required String current, required String next});
 
   Future<void> logout();
 }
@@ -44,6 +46,8 @@ class FirebaseAuthSource implements AuthSource {
     return _guard(() async {
       final result = await _auth.createUserWithEmailAndPassword(email: email, password: password);
       await result.user!.updateDisplayName(name);
+      // A link only a real inbox can receive, confirming the address exists.
+      await result.user!.sendEmailVerification().catchError((_) {});
       await result.user!.reload();
       return _auth.currentUser!;
     });
@@ -73,6 +77,24 @@ class FirebaseAuthSource implements AuthSource {
   Future<void> sendPasswordReset(String email) => _guard(() => _auth.sendPasswordResetEmail(email: email));
 
   @override
+  Future<void> changePassword({required String current, required String next}) => _guard(() async {
+    final user = _auth.currentUser;
+    final email = user?.email;
+    if (user == null || email == null) throw const AuthException('Please log in again first.');
+    try {
+      // Firebase only changes a password right after the user proves it is them.
+      await user.reauthenticateWithCredential(EmailAuthProvider.credential(email: email, password: current));
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'wrong-password' || e.code == 'invalid-credential') {
+        throw const AuthException('Your current password is incorrect.');
+      }
+      rethrow;
+    }
+    await user.updatePassword(next);
+    return null;
+  });
+
+  @override
   Future<void> logout() async {
     if (!kIsWeb && _googleReady != null) {
       // Forget the Google account too, so the next login asks which one to use.
@@ -91,7 +113,7 @@ class FirebaseAuthSource implements AuthSource {
       uid: user.uid,
       name: name.isNotEmpty ? name : email.split('@').first,
       email: email,
-      viaGoogle: user.providerData.any((p) => p.providerId == GoogleAuthProvider.PROVIDER_ID),
+      hasPassword: user.providerData.any((p) => p.providerId == EmailAuthProvider.PROVIDER_ID),
     );
   }
 

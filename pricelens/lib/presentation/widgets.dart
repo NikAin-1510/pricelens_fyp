@@ -258,6 +258,12 @@ class AppScaffold extends StatelessWidget {
 /// Space to leave under scrollable content so it clears the bottom nav.
 const double kNavClearance = 112;
 
+/// The bar at the bottom that links the main pages:
+/// Home · Insights · [Scan] · History · Profile.
+///
+/// Scan is the raised round button in the middle because it is the main
+/// feature. The tab of the page on screen is highlighted ([current]).
+/// Tapping a tab goes through [AppRoutes.go].
 class BottomNav extends StatelessWidget {
   final String? current;
 
@@ -356,7 +362,7 @@ class BottomNav extends StatelessWidget {
                     ),
                   ),
                   item(AppRoutes.history, Icons.history, 'History'),
-                  item(AppRoutes.account, Icons.person_outline, 'Profile'),
+                  item(AppRoutes.profile, Icons.person_outline, 'Profile'),
                 ],
               ),
             ),
@@ -384,7 +390,7 @@ class AppHeader extends StatelessWidget {
             CircleIconButton(icon: Icons.arrow_back, onTap: () => AppRoutes.back(context)),
             const SizedBox(width: 12),
           ],
-          const PriceLensLogo(size: 20),
+          const PriceLensLogo(),
           const Spacer(),
           ?trailing,
         ],
@@ -760,7 +766,7 @@ class PLToggle extends StatelessWidget {
   }
 }
 
-/// Compact dropdown styled as a pill / box (replaces the prototype's <select>).
+/// Compact dropdown styled as a pill or a box.
 class PLDropdown<T> extends StatelessWidget {
   final T value;
   final List<(T, String)> options;
@@ -799,7 +805,9 @@ class PLDropdown<T> extends StatelessWidget {
     ).textTheme.bodyMedium!.merge(style ?? TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: p.accent));
     final dropdown = DropdownButtonHideUnderline(
       child: DropdownButton<T>(
-        value: value,
+        // A value missing from the list (e.g. a trip still loading) would
+        // stop the page from drawing, so it shows empty instead.
+        value: options.any((o) => o.$1 == value) ? value : null,
         isDense: true,
         isExpanded: expand,
         style: textStyle,
@@ -842,7 +850,7 @@ class PLDropdown<T> extends StatelessWidget {
   }
 }
 
-/// Single-line text input in the prototype's soft box style.
+/// Single-line text input in a soft rounded box.
 class PLTextField extends StatelessWidget {
   final TextEditingController controller;
   final String hint;
@@ -974,45 +982,53 @@ class TintedIcon extends StatelessWidget {
   }
 }
 
-/// Lock message shown to guests on account-only screens.
+/// Lock card shown to guests on account-only screens.
 class GuestLock extends StatelessWidget {
   final String title;
   final String message;
-  final bool showContinue;
 
-  const GuestLock({super.key, required this.title, required this.message, this.showContinue = false});
+  const GuestLock({super.key, required this.title, required this.message});
 
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        TintedIcon(icon: Icons.lock_outline, color: p.accent, background: p.soft, size: 60),
-        const SizedBox(height: 16),
-        Text(
-          title,
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: p.text),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          message,
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 12, color: p.textSub, height: 1.6),
-        ),
-        const SizedBox(height: 24),
-        GradientButton(
-          label: 'Log in to unlock',
-          icon: Icons.login,
-          expand: showContinue,
-          onTap: () => AppRoutes.go(context, AppRoutes.account),
-        ),
-        if (showContinue)
-          TextButton(
-            onPressed: () => AppRoutes.go(context, AppRoutes.home),
-            child: Text('Continue as guest →', style: TextStyle(fontSize: 11, color: p.textSub)),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+      decoration: BoxDecoration(
+        color: p.isDark ? const Color(0xE6080E28) : const Color(0xF2FFFFFF),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: p.isDark ? Brand.cyan.withValues(alpha: 0.25) : const Color(0xFFDBEAFE)),
+        boxShadow: [
+          BoxShadow(
+            color: p.isDark ? Brand.cyan.withValues(alpha: 0.1) : Brand.blue.withValues(alpha: 0.08),
+            blurRadius: 28,
+            offset: const Offset(0, 8),
           ),
-      ],
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TintedIcon(icon: Icons.lock_outline, color: p.accent, background: p.soft, size: 60),
+          const SizedBox(height: 16),
+          Text(
+            title,
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: p.text),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 12, color: p.textSub, height: 1.6),
+          ),
+          const SizedBox(height: 24),
+          GradientButton(
+            label: 'Log in to unlock',
+            icon: Icons.login,
+            onTap: () => AppRoutes.go(context, AppRoutes.profile),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1057,7 +1073,7 @@ Future<T?> showPLSheet<T>(BuildContext context, {required WidgetBuilder builder,
               maxChildSize: 0.95,
               snap: true,
               snapSizes: const [0.6],
-              builder: (context, controller) => body(context, controller),
+              builder: body,
             )
           : body(context, null),
     ),
