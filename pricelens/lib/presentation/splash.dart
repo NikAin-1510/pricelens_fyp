@@ -36,7 +36,7 @@ class _SplashScreenState extends State<SplashScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const faint = Color(0xFF3A5A8A);
+    const faint = Color(0xFFC4D2EC);
     return AppScaffold(
       forceDark: true,
       showNav: false,
@@ -48,7 +48,7 @@ class _SplashScreenState extends State<SplashScreen> {
               children: [
                 const PriceLensWordmark(),
                 const SizedBox(height: 32),
-                const Text('Scan prices · Convert instantly', style: TextStyle(fontSize: 13, color: Color(0xFF4A6899))),
+                const Text('Scan prices · Convert instantly', style: TextStyle(fontSize: 13, color: Color(0xFFD4DEF2))),
                 const SizedBox(height: 48),
                 Opacity(
                   opacity: 0.8,

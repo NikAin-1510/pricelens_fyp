@@ -13,23 +13,37 @@ import 'theme.dart';
 import 'widgets.dart';
 
 enum _Range {
-  all('All time', null),
-  day('Today', Duration(days: 1)),
-  week('This week', Duration(days: 7)),
-  month('This month', Duration(days: 30));
+  all('All time'),
+  day('Today'),
+  week('This week'),
+  month('This month');
 
   final String label;
-  final Duration? span;
 
-  const _Range(this.label, this.span);
+  const _Range(this.label);
+
+  /// Start of the calendar period: midnight today, Monday of this week or
+  /// the 1st of this month. Null for all time.
+  DateTime? get start {
+    final now = DateTime.now();
+    return switch (this) {
+      all => null,
+      day => DateTime(now.year, now.month, now.day),
+      week => DateTime(now.year, now.month, now.day - (now.weekday - 1)),
+      month => DateTime(now.year, now.month),
+    };
+  }
 }
+
+/// One bar of the spending chart: the purchases from [start] up to [end].
+typedef _Bar = ({DateTime start, DateTime end, String label, String sub, String name});
 
 enum _Segment { used, left }
 
 /// Insights page: spending per trip.
 ///
 /// Shows the trip's budget left, used vs left, a bar chart per day,
-/// spending by shop and by currency, and the list of purchases. Users can
+/// spending by shop, and the list of purchases. Users can
 /// create, switch and edit trips here and add cash expenses by hand.
 ///
 /// Only purchases (cart checkouts and manual expenses) take money from the
@@ -59,8 +73,8 @@ class _InsightsScreenState extends State<InsightsScreen> {
 
   bool _inRange(DateTime t) {
     if (_pickedDate != null) return Fmt.sameDay(t, _pickedDate!);
-    final span = _range.span;
-    return span == null || DateTime.now().difference(t) <= span;
+    final start = _range.start;
+    return start == null || !t.isBefore(start);
   }
 
   @override
@@ -136,21 +150,12 @@ class _InsightsScreenState extends State<InsightsScreen> {
                     '≈ ${s.rates.symbolOf(trip.currency)} ${Fmt.wholeNumber(s.rates.convertFromMYR(rm, trip.currency))}',
         ),
         const SizedBox(height: 12),
-        // With a picked date the chart shows the week ending on that day,
-        // so it needs every purchase, not just the ones on that day.
-        _dailyBars(p, _pickedDate != null ? allPurchases : purchases),
+        // Each bar picks its own purchases, so the chart gets them all.
+        _spendingBars(p, allPurchases),
         const SizedBox(height: 12),
-        ..._breakdown(p, 'By shop', Icons.shopping_bag_outlined, _sumBy(purchases, (r) => r.shop ?? 'Other'), null),
+        ..._byShop(p, _sumBy(purchases, (r) => r.shop ?? 'Other')),
         _spendingHistory(s, p, trip, purchases),
         const SizedBox(height: 12),
-        ..._breakdown(
-          p,
-          'By currency',
-          Icons.pie_chart_outline,
-          _sumBy(purchases, (r) => r.fromCurrency),
-          spent,
-          labelOf: (cur) => '${s.rates.symbolOf(cur)} · $cur',
-        ),
         Text(
           'Cart checkouts and manual expenses deduct the budget · price checks don’t',
           textAlign: TextAlign.center,
@@ -483,23 +488,86 @@ class _InsightsScreenState extends State<InsightsScreen> {
 
   // ───────────── Charts & lists ─────────────
 
-  Widget _dailyBars(Palette p, List<HistoryRecord> purchases) {
-    final picked = _pickedDate;
-    final end =
-        picked ??
+  /// The bars for the chosen filter: 4-hour blocks for today, Monday to
+  /// Sunday for this week, 7-day blocks for this month, and the 7 days up to
+  /// the picked date (or the latest purchase) otherwise.
+  List<_Bar> _bars(List<HistoryRecord> purchases) {
+    _Bar day(DateTime d) => (
+      start: d,
+      end: DateTime(d.year, d.month, d.day + 1),
+      label: Fmt.weekday(d)[0],
+      sub: '${d.day}',
+      name: Fmt.shortDate(d),
+    );
+
+    final start = _range.start;
+    if (_pickedDate == null && start != null) {
+      switch (_range) {
+        case _Range.day:
+          return [
+            for (var h = 0; h < 24; h += 4)
+              (
+                start: DateTime(start.year, start.month, start.day, h),
+                end: DateTime(start.year, start.month, start.day, h + 4),
+                label: '${h.toString().padLeft(2, '0')}:00',
+                sub: '',
+                name: '${h.toString().padLeft(2, '0')}:00 – ${(h + 4).toString().padLeft(2, '0')}:00',
+              ),
+          ];
+        case _Range.week:
+          return [for (var i = 0; i < 7; i++) day(DateTime(start.year, start.month, start.day + i))];
+        case _Range.month:
+          final lastDay = DateTime(start.year, start.month + 1, 0).day;
+          return [
+            for (var from = 1, n = 1; from <= lastDay; from += 7, n++)
+              (
+                start: DateTime(start.year, start.month, from),
+                end: DateTime(start.year, start.month, math.min(from + 7, lastDay + 1)),
+                label: 'W$n',
+                sub: '$from–${math.min(from + 6, lastDay)}',
+                name: '$from – ${Fmt.dayMonth(DateTime(start.year, start.month, math.min(from + 6, lastDay)))}',
+              ),
+          ];
+        case _Range.all:
+          break;
+      }
+    }
+    final last =
+        _pickedDate ??
         (purchases.isEmpty ? DateTime.now() : purchases.map((r) => r.timestamp).reduce((a, b) => a.isAfter(b) ? a : b));
+    return [for (var i = 6; i >= 0; i--) day(DateTime(last.year, last.month, last.day - i))];
+  }
+
+  Widget _spendingBars(Palette p, List<HistoryRecord> purchases) {
+    final picked = _pickedDate;
     final days = [
-      for (var i = 6; i >= 0; i--)
-        () {
-          final day = Fmt.dateOnly(end).subtract(Duration(days: i));
-          final amount = purchases.where((r) => Fmt.sameDay(r.timestamp, day)).fold(0.0, (sum, r) => sum + r.toMYR);
-          return (day: day, amount: amount);
-        }(),
+      for (final bar in _bars(purchases))
+        (
+          bar: bar,
+          amount: purchases
+              .where((r) => !r.timestamp.isBefore(bar.start) && r.timestamp.isBefore(bar.end))
+              .fold(0.0, (sum, r) => sum + r.toMYR),
+        ),
     ];
     final maxDay = math.max(1.0, days.map((d) => d.amount).reduce(math.max));
     // The picked date is always the last bar, so it stays highlighted.
     final sel = picked != null ? days.length - 1 : _daySel;
     final total = days.fold(0.0, (sum, d) => sum + d.amount);
+    final title = picked != null
+        ? 'Daily spending'
+        : switch (_range) {
+            _Range.day => 'Spending by time',
+            _Range.month => 'Spending by week',
+            _ => 'Daily spending',
+          };
+    final period = picked != null
+        ? 'Week to ${Fmt.dayMonth(picked)}'
+        : switch (_range) {
+            _Range.day => 'Today',
+            _Range.week => 'This week',
+            _Range.month => Fmt.monthYear(DateTime.now()),
+            _Range.all => 'Latest 7 days',
+          };
 
     return PLCard(
       child: Column(
@@ -507,15 +575,15 @@ class _InsightsScreenState extends State<InsightsScreen> {
           Row(
             children: [
               Text(
-                'Daily spending',
+                title,
                 style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: p.text),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   sel != null
-                      ? '${Fmt.shortDate(days[sel].day)} · ${Fmt.rm(days[sel].amount)}'
-                      : 'Last 7 days · ${Fmt.rm(total)}',
+                      ? '${days[sel].bar.name} · ${Fmt.rm(days[sel].amount)}'
+                      : '$period · ${Fmt.rm(total)}',
                   textAlign: TextAlign.end,
                   style: TextStyle(
                     fontSize: 11,
@@ -530,7 +598,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
             Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                '${Fmt.dayMonth(days.first.day)} – ${Fmt.dayMonth(days.last.day)} ${days.last.day.year} · ${Fmt.rm(total)}',
+                '${Fmt.dayMonth(days.first.bar.start)} – ${Fmt.dayMonth(days.last.bar.start)} ${days.last.bar.start.year} · ${Fmt.rm(total)}',
                 style: TextStyle(fontSize: 10, color: p.textSub),
               ),
             ),
@@ -546,7 +614,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                       behavior: HitTestBehavior.opaque,
                       onTap: () => setState(() {
                         if (picked != null) {
-                          _pickedDate = days[i].day;
+                          _pickedDate = days[i].bar.start;
                         } else {
                           _daySel = _daySel == i ? null : i;
                         }
@@ -573,7 +641,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              Fmt.weekday(days[i].day)[0],
+                              days[i].bar.label,
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: sel == i ? FontWeight.w700 : FontWeight.w500,
@@ -581,7 +649,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                               ),
                             ),
                             Text(
-                              '${days[i].day.day}',
+                              days[i].bar.sub,
                               style: TextStyle(fontSize: 9, color: sel == i ? p.accent : p.textSub),
                             ),
                           ],
@@ -597,17 +665,9 @@ class _InsightsScreenState extends State<InsightsScreen> {
     );
   }
 
-  /// "By shop" / "By currency" card. With [total] set, rows show a share bar.
-  List<Widget> _breakdown(
-    Palette p,
-    String title,
-    IconData icon,
-    List<MapEntry<String, double>> rows,
-    double? total, {
-    String Function(String key)? labelOf,
-  }) {
+  /// "By shop" card: how much was spent at each shop.
+  List<Widget> _byShop(Palette p, List<MapEntry<String, double>> rows) {
     if (rows.isEmpty) return const [];
-    final maxValue = rows.first.value;
     return [
       PLCard(
         child: Column(
@@ -615,10 +675,10 @@ class _InsightsScreenState extends State<InsightsScreen> {
           children: [
             Row(
               children: [
-                Icon(icon, size: 15, color: p.accent),
+                Icon(Icons.shopping_bag_outlined, size: 15, color: p.accent),
                 const SizedBox(width: 6),
                 Text(
-                  title,
+                  'By shop',
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: p.text),
                 ),
               ],
@@ -627,49 +687,17 @@ class _InsightsScreenState extends State<InsightsScreen> {
             for (final row in rows)
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
-                child: total == null
-                    ? Row(
-                        children: [
-                          Expanded(
-                            child: Text(row.key, style: TextStyle(fontSize: 12, color: p.text)),
-                          ),
-                          Text(
-                            Fmt.rm(row.value),
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: p.accent),
-                          ),
-                        ],
-                      )
-                    : Column(
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  labelOf?.call(row.key) ?? row.key,
-                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: p.text),
-                                ),
-                              ),
-                              Text(
-                                '${Fmt.rm(row.value)} · ${total > 0 ? (row.value / total * 100).round() : 0}%',
-                                style: TextStyle(fontSize: 11, color: p.textSub),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(4),
-                            child: Container(
-                              height: 7,
-                              color: p.track,
-                              alignment: Alignment.centerLeft,
-                              child: FractionallySizedBox(
-                                widthFactor: maxValue > 0 ? row.value / maxValue : 0,
-                                child: Container(color: CurrencyBadgeColors.bar(row.key, p.accent)),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(row.key, style: TextStyle(fontSize: 12, color: p.text)),
+                    ),
+                    Text(
+                      Fmt.rm(row.value),
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: p.accent),
+                    ),
+                  ],
+                ),
               ),
           ],
         ),
@@ -688,8 +716,17 @@ class _InsightsScreenState extends State<InsightsScreen> {
               Icon(Icons.receipt_long_outlined, size: 15, color: p.accent),
               const SizedBox(width: 6),
               Expanded(
-                child: Text(
-                  'Spending history',
+                child: Text.rich(
+                  TextSpan(
+                    text: 'Spending history',
+                    children: [
+                      // Which filter the list follows, e.g. "· This week".
+                      TextSpan(
+                        text: ' · ${_pickedDate != null ? Fmt.dayMonth(_pickedDate!) : _range.label}',
+                        style: TextStyle(fontWeight: FontWeight.w400, color: p.textSub),
+                      ),
+                    ],
+                  ),
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: p.text),
                 ),
               ),
@@ -745,7 +782,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                             style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: p.text),
                           ),
                           Text(
-                            '${Fmt.relativeDate(purchases[i].timestamp)}'
+                            '${Fmt.relativeDate(purchases[i].timestamp)}, ${Fmt.hhmm(purchases[i].timestamp)}'
                             '${purchases[i].kind == RecordKind.manualExpense ? ' · manual' : ''} · tap to edit',
                             style: TextStyle(fontSize: 10, color: p.textSub),
                           ),
@@ -1174,7 +1211,7 @@ class _TripPickerSheetState extends State<_TripPickerSheet> {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(
-                  selected ? '● ACTIVE' : (t.isActive ? 'ACTIVE TRIP' : 'PAST'),
+                  selected ? '● ACTIVE' : 'PAST',
                   style: TextStyle(
                     fontSize: 9,
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
@@ -1462,6 +1499,9 @@ class _ExpenseSheetState extends State<_ExpenseSheet> {
   late String _currency = _old == null ? widget.trip.currency : (_old.amount != null ? _old.fromCurrency : 'MYR');
   late String _tripId = _old?.tripId ?? widget.trip.id;
 
+  /// When it was paid. Lets users log something they forgot on the day.
+  late DateTime _date = _old?.timestamp ?? DateTime.now();
+
   String _startAmount() {
     final old = _old;
     if (old == null) return '';
@@ -1501,6 +1541,7 @@ class _ExpenseSheetState extends State<_ExpenseSheet> {
           amount: _value,
           toMYR: _toMYR(s),
           tripId: _tripId,
+          timestamp: _date,
         ),
       );
       Navigator.of(context).pop();
@@ -1515,8 +1556,55 @@ class _ExpenseSheetState extends State<_ExpenseSheet> {
       shop: label,
       tripId: widget.trip.id,
       amount: _value,
+      timestamp: _date,
     );
     Navigator.of(context).pop();
+  }
+
+  /// Picks the day it was paid; the time of day is kept as it was.
+  Future<void> _pickDate() async {
+    final now = DateTime.now();
+    final day = await showDatePicker(
+      context: context,
+      initialDate: _date.isAfter(now) ? now : _date,
+      firstDate: DateTime(now.year - 3),
+      lastDate: now,
+      helpText: 'When was it paid?',
+    );
+    if (day == null || !mounted) return;
+    var date = DateTime(day.year, day.month, day.day, _date.hour, _date.minute, _date.second);
+    if (date.isAfter(now)) date = now;
+    setState(() => _date = date);
+  }
+
+  Widget _dateField(Palette p) {
+    return Material(
+      color: p.card,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: p.cardBorder),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: _pickDate,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+          child: Row(
+            children: [
+              Icon(Icons.calendar_month_outlined, size: 16, color: p.accent),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  Fmt.sameDay(_date, DateTime.now()) ? 'Today · ${Fmt.longDate(_date)}' : Fmt.longDate(_date),
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: p.text),
+                ),
+              ),
+              Text('Change', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: p.accent)),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -1529,10 +1617,10 @@ class _ExpenseSheetState extends State<_ExpenseSheet> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SheetTitle(
-            title: _old == null ? ' expense' : 'Edit entry',
+            title: _old == null ? 'Add expense' : 'Edit entry',
             subtitle: _old == null
                 ? 'For cash purchases you couldn’t scan — it counts against ${widget.trip.name}’s budget.'
-                : 'Fix the name, amount, currency or trip of this entry.',
+                : 'Fix the name, amount, currency, date or trip of this entry.',
           ),
           Align(alignment: Alignment.centerRight, child: RequiredNote()),
           Caption('WHAT WAS IT FOR', color: p.textSub),
@@ -1581,7 +1669,10 @@ class _ExpenseSheetState extends State<_ExpenseSheet> {
             options: [for (final c in s.rates.allCurrencies) (c, '${s.rates.flagOf(c)} $c – ${s.rates.nameOf(c)}')],
             onChanged: (c) => setState(() => _currency = c),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
+          Caption('DATE', color: p.textSub, required: true),
+          const SizedBox(height: 4),
+          _dateField(p),
           if (_old != null) ...[
             const SizedBox(height: 16),
             Caption('TRIP', color: p.textSub, required: true),

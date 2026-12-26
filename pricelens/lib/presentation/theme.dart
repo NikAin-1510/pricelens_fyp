@@ -64,10 +64,10 @@ class Palette {
       : (_hc ? const Color(0xFF6B6B7B) : const Color(0xFFEEEEEE));
   Color get text => isDark ? Colors.white : (_hc ? Colors.black : Brand.ink);
   Color get textSub => isDark
-      ? (_hc ? const Color(0xFFC9D6F0) : const Color(0xFF4A6899))
+      ? (_hc ? Colors.white : const Color(0xFFD4DEF2))
       : (_hc ? const Color(0xFF3A3A48) : const Color(0xFF999999));
   Color get label => isDark
-      ? (_hc ? const Color(0xFFB4C4E4) : const Color(0xFF3A5880))
+      ? (_hc ? Colors.white : const Color(0xFFC4D2EC))
       : (_hc ? const Color(0xFF444452) : const Color(0xFFAAAAAA));
   Color get accent => isDark ? Brand.cyan : (_hc ? const Color(0xFF1846B8) : Brand.blue);
   Color get soft => isDark ? Brand.cyan.withValues(alpha: 0.08) : const Color(0xFFEFF6FF);
@@ -106,16 +106,5 @@ class CurrencyBadgeColors {
     'USD': (Color(0xFFF1E9FC), Brand.purple),
   };
 
-  /// Bar colours for the "By currency" breakdown.
-  static const Map<String, Color> _bars = {
-    'IDR': Brand.blue,
-    'USD': Brand.purple,
-    'SGD': Brand.greenDark,
-    'THB': Color(0xFFDF802C),
-    'MYR': Brand.cyan,
-  };
-
   static (Color, Color) badge(String currency) => _badges[currency] ?? (const Color(0xFFEAF1FE), Brand.blue);
-
-  static Color bar(String currency, Color fallback) => _bars[currency] ?? fallback;
 }

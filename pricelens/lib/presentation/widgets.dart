@@ -187,7 +187,9 @@ class _AuroraPainter extends CustomPainter {
       canvas.translate(center.dx, center.dy);
       canvas.scale(w / 2, h / 2);
       final unit = Rect.fromCircle(center: Offset.zero, radius: 1);
-      canvas.drawOval(
+      // A rect, not an oval: the gradient already fades to clear at the circle's
+      // edge, and a tiny oval scaled this much is drawn with a visibly jagged rim.
+      canvas.drawRect(
         unit,
         Paint()
           ..shader = RadialGradient(
@@ -273,7 +275,7 @@ class BottomNav extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     final active = p.accent;
-    final inactive = p.isDark ? const Color(0xFF2A4A7A) : const Color(0xFFBBBBBB);
+    final inactive = p.isDark ? const Color(0xFFB4C4E4) : const Color(0xFFBBBBBB);
     final inset = MediaQuery.paddingOf(context).bottom;
 
     Widget item(String route, IconData icon, String label) {

@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'dart:ui' show Size;
+import 'dart:ui' show Offset, Rect, Size;
 
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
@@ -36,6 +36,12 @@ class ScanService {
 
   /// Currency assumed when a tag shows a number without a currency symbol.
   String fallbackCurrency = 'IDR';
+
+  /// The part of the upright camera picture inside the on-screen scan box, as
+  /// fractions (0–1) of its width and height. Text outside it is ignored, so a
+  /// screen or sign in the background is not taken for the price. Null reads
+  /// the whole picture.
+  Rect? readArea;
 
   CameraController? _camera;
   TextRecognizer? _recognizer;
@@ -93,14 +99,23 @@ class ScanService {
     final recognizer = _recognizer;
     if (camera == null || recognizer == null) return;
     try {
-      final input = _toInputImage(image, _rotationOf(camera));
+      final rotation = _rotationOf(camera);
+      final input = _toInputImage(image, rotation);
       if (input == null) return;
       final text = await recognizer.processImage(input);
       if (!_reading) return;
 
+      // Text positions are given in the upright picture, so swap the sides when it was turned.
+      final turned = rotation == InputImageRotation.rotation90deg || rotation == InputImageRotation.rotation270deg;
+      final width = (turned ? image.height : image.width).toDouble();
+      final height = (turned ? image.width : image.height).toDouble();
+      final area = Platform.isAndroid ? readArea : null;
       final lines = [
         for (final block in text.blocks)
-          for (final line in block.lines) OcrLine(line.text, line.boundingBox.height),
+          for (final line in block.lines)
+            if (area == null ||
+                area.contains(Offset(line.boundingBox.center.dx / width, line.boundingBox.center.dy / height)))
+              OcrLine(line.text, line.boundingBox.height),
       ];
       final price = PriceParser.parse(lines, fallbackCurrency: fallbackCurrency);
       frame.value = ScanFrame(price);

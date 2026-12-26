@@ -30,6 +30,7 @@ class TripService extends ChangeNotifier {
   int _counter = 0;
   String? _savedHome;
   bool _loaded = false;
+  bool _profileRead = false;
 
   TripService(this._auth, this._store, this._settings) {
     _auth.addListener(_onAuthChanged);
@@ -77,9 +78,31 @@ class TripService extends ChangeNotifier {
 
   void setActiveTrip(String id) {
     _activeTripId = id;
+    _markActive();
     notifyListeners();
     final uid = _uid;
     if (uid != null) _store.saveProfile(uid, {'activeTripId': id});
+  }
+
+  /// Flags the selected trip as active and every other one as past, so the
+  /// labels match the trip that new scans and expenses go to. Waits until
+  /// both the trips and the saved selection have arrived.
+  void _markActive() {
+    if (_uid != null && (!_loaded || !_profileRead)) return;
+    final activeId = activeTripId;
+    final uid = _uid;
+    final marked = <Trip>[];
+    for (final t in _trips) {
+      final active = t.id == activeId;
+      if (t.isActive == active) {
+        marked.add(t);
+        continue;
+      }
+      final fixed = t.copyWith(isActive: active);
+      if (uid != null) _store.saveTrip(uid, fixed);
+      marked.add(fixed);
+    }
+    _trips = marked;
   }
 
   /// Creates a new active trip; every other trip becomes a past trip.
@@ -188,15 +211,17 @@ class TripService extends ChangeNotifier {
     _activeTripId = starterTripId;
     _savedHome = null;
     _loaded = false;
+    _profileRead = false;
     if (uid != null) {
       _sub = _store.trips(uid).listen((trips) => _onTrips(uid, trips));
       _saveHomeCurrency();
       _store.profile(uid).then((profile) {
+        if (uid != _uid) return;
+        _profileRead = true;
         final saved = profile?['activeTripId'];
-        if (uid == _uid && saved is String && saved != _activeTripId) {
-          _activeTripId = saved;
-          notifyListeners();
-        }
+        if (saved is String) _activeTripId = saved;
+        _markActive();
+        notifyListeners();
       });
     }
     notifyListeners();
@@ -214,6 +239,7 @@ class TripService extends ChangeNotifier {
       _trips = trips;
     }
     _loaded = true;
+    _markActive();
     notifyListeners();
   }
 

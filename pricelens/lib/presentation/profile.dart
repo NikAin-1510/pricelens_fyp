@@ -289,7 +289,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       // History is only saved for logged-in users, so its settings are theirs only.
       if (!guest)
         _SettingTile(
-          title: 'Auto-clear history',
+          title: 'Auto-clear price checks',
+          subtitle: 'Purchases stay, so trip budgets add up',
           trailing: PLToggle(value: settings.autoClear, onChanged: (v) => settings.autoClear = v),
           below: settings.autoClear
               ? Row(
@@ -310,7 +311,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
       _SettingTile(
         title: 'About PriceLens',
-        trailing: Text('v1.0.0', style: TextStyle(fontSize: 11, color: p.textSub)),
+        trailing: Text('v1.0.2', style: TextStyle(fontSize: 11, color: p.textSub)),
       ),
       if (!guest)
         Padding(

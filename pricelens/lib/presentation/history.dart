@@ -15,7 +15,7 @@ enum _KindFilter { all, purchases, checks }
 ///
 /// The list can be filtered by trip and by type (purchases or price checks).
 /// A price check can be added to the cart again, and any entry can be
-/// deleted. Old entries are removed by auto-clear (set in Profile). Guests
+/// deleted. Old price checks are removed by auto-clear (set in Profile). Guests
 /// have no history, so they see a lock card instead.
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key});
@@ -167,7 +167,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             children: [
               Expanded(
                 child: Text(
-                  autoClear ? 'Auto-clearing after $retention days' : 'Auto-clear is off',
+                  autoClear ? 'Price checks clear after $retention days · purchases stay' : 'Auto-clear is off',
                   style: TextStyle(fontSize: 11, color: p.textSub),
                 ),
               ),

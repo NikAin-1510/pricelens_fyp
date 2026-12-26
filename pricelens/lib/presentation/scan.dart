@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
@@ -53,6 +54,9 @@ class _ScanScreenState extends State<ScanScreen> with TickerProviderStateMixin, 
 
   /// 0 → 1 while a price is being confirmed.
   late final AnimationController _progress = AnimationController(vsync: this);
+
+  final GlobalKey _frameKey = GlobalKey();
+  final GlobalKey _cameraKey = GlobalKey();
 
   bool _cashierMode = false;
   _ScanState _state = _ScanState.scanning;
@@ -179,13 +183,39 @@ class _ScanScreenState extends State<ScanScreen> with TickerProviderStateMixin, 
       _resetCandidate();
     });
     _s.scanner.fallbackCurrency = _s.settings.detectedCurrency;
+    _s.scanner.readArea = null; // worked out again from the current layout
     _s.scanner.reading = true;
+  }
+
+  /// Tells the scanner which part of the camera picture is inside the scan
+  /// box (plus a small margin), so only text the user aimed at is read.
+  void _updateReadArea() {
+    final frameBox = _frameKey.currentContext?.findRenderObject() as RenderBox?;
+    final cameraBox = _cameraKey.currentContext?.findRenderObject() as RenderBox?;
+    final preview = _s.scanner.camera?.value.previewSize;
+    if (frameBox == null || cameraBox == null || preview == null || !frameBox.hasSize || !cameraBox.hasSize) return;
+
+    // The picture is shown upright and scaled to cover the camera area (see _CameraBackground).
+    final picture = Size(preview.height, preview.width);
+    final view = cameraBox.size;
+    final scale = math.max(view.width / picture.width, view.height / picture.height);
+    final shown = Offset((view.width - picture.width * scale) / 2, (view.height - picture.height * scale) / 2);
+
+    final topLeft = cameraBox.globalToLocal(frameBox.localToGlobal(Offset.zero));
+    final frame = (topLeft & frameBox.size).inflate(frameBox.size.shortestSide * 0.15);
+    _s.scanner.readArea = Rect.fromLTRB(
+      (frame.left - shown.dx) / scale / picture.width,
+      (frame.top - shown.dy) / scale / picture.height,
+      (frame.right - shown.dx) / scale / picture.width,
+      (frame.bottom - shown.dy) / scale / picture.height,
+    );
   }
 
   /// Called for every camera frame the scanner has read.
   void _onFrame() {
     final frame = _s.scanner.frame.value;
     if (!mounted || frame == null || _state != _ScanState.scanning) return;
+    if (_s.scanner.readArea == null) _updateReadArea();
     var price = frame.price;
     if (_handled != null) {
       if (price != null && price.sameAs(_handled)) {
@@ -285,7 +315,7 @@ class _ScanScreenState extends State<ScanScreen> with TickerProviderStateMixin, 
     return AppScaffold(
       forceDark: true,
       showNav: false,
-      background: camera == null ? null : _CameraBackground(camera),
+      background: camera == null ? null : _CameraBackground(camera, key: _cameraKey),
       // Light dimming over the live camera; heavier over the fallback aurora.
       tint: camera == null ? const Color(0xC7071A1C) : const Color(0x4D071A1C),
       child: Theme(
@@ -523,6 +553,7 @@ class _ScanScreenState extends State<ScanScreen> with TickerProviderStateMixin, 
 
   Widget _frame(bool found) {
     return SizedBox(
+      key: _frameKey,
       width: _kFrameSize.width,
       height: _kFrameSize.height,
       child: Stack(
@@ -875,7 +906,7 @@ class _ScanScreenState extends State<ScanScreen> with TickerProviderStateMixin, 
 class _CameraBackground extends StatelessWidget {
   final CameraController camera;
 
-  const _CameraBackground(this.camera);
+  const _CameraBackground(this.camera, {super.key});
 
   @override
   Widget build(BuildContext context) {

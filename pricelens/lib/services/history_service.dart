@@ -68,6 +68,7 @@ class HistoryService extends ChangeNotifier {
     double? amount,
     String? shopId,
     String? checkoutId,
+    DateTime? timestamp,
   }) {
     final uid = _uid;
     if (uid == null) return null;
@@ -79,7 +80,7 @@ class HistoryService extends ChangeNotifier {
       from: from,
       fromCurrency: fromCurrency,
       toMYR: toMYR,
-      timestamp: now,
+      timestamp: timestamp ?? now,
       country: country,
       kind: kind,
       isPurchase: kind == RecordKind.cashier || kind == RecordKind.manualExpense,
@@ -91,6 +92,8 @@ class HistoryService extends ChangeNotifier {
       checkoutId: checkoutId,
     );
     _records = [record, ..._records];
+    // A back-dated expense goes to its place in the newest-first list.
+    if (timestamp != null) _sortNewestFirst();
     notifyListeners();
     _store.saveRecord(uid, record);
     return record;
@@ -105,8 +108,11 @@ class HistoryService extends ChangeNotifier {
     final now = DateTime.now();
     for (final MapEntry(key: tripId, value: items) in itemsByTrip.entries) {
       if (items.isEmpty) continue;
-      final currency = items.first.currency;
-      final country = CurrencyData.countryCodeOf(currency);
+      // A cart mixing currencies is recorded in ringgit, the currency of its total.
+      final currency = items.every((i) => i.currency == items.first.currency)
+          ? items.first.currency
+          : CurrencyData.home;
+      final country = CurrencyData.countryCodeOf(items.first.currency);
       Shop? shop;
       if (shopName.isNotEmpty) {
         shop = Shop(id: Shop.idFor(tripId, shopName), tripId: tripId, name: shopName, country: country, createdAt: now);
@@ -126,7 +132,7 @@ class HistoryService extends ChangeNotifier {
         from: '${shopName.isEmpty ? 'Cart' : shopName} · ${items.length} item${items.length == 1 ? '' : 's'}',
         fromCurrency: currency,
         toMYR: checkout.totalMYR,
-        country: CurrencyData.countryOf(currency),
+        country: CurrencyData.countryOf(items.first.currency),
         kind: RecordKind.cashier,
         shop: shopName.isEmpty ? null : shopName,
         tripId: tripId,
@@ -146,9 +152,12 @@ class HistoryService extends ChangeNotifier {
       record = record.withRate(_rateFor(record.fromCurrency));
     }
     _records = [for (final r in _records) r.id == record.id ? record : r];
+    if (before != null && before.timestamp != record.timestamp) _sortNewestFirst();
     notifyListeners();
     if (uid != null) _store.saveRecord(uid, record);
   }
+
+  void _sortNewestFirst() => _records.sort((a, b) => b.timestamp.compareTo(a.timestamp));
 
   /// Deletes every entry that belongs to a trip.
   void removeTrip(String tripId) {
@@ -220,17 +229,19 @@ class HistoryService extends ChangeNotifier {
     }
   }
 
-  /// Auto-clear: delete records older than the retention period.
+  /// Auto-clear: delete price checks older than the retention period.
+  /// Purchases are kept, because the trip budgets are worked out from them.
   void _applyRetention({bool notify = true}) {
     final uid = _uid;
     if (uid == null || !_settings.autoClear || _records.isEmpty) return;
     final cutoff = DateTime.now().subtract(Duration(days: _settings.retentionDays));
+    bool expired(HistoryRecord r) => !r.isPurchase && r.timestamp.isBefore(cutoff);
     final old = [
       for (final r in _records)
-        if (r.timestamp.isBefore(cutoff)) r.id,
+        if (expired(r)) r.id,
     ];
     if (old.isEmpty) return;
-    _records = _records.where((r) => !r.timestamp.isBefore(cutoff)).toList();
+    _records = _records.where((r) => !expired(r)).toList();
     _store.deleteRecords(uid, old);
     if (notify) notifyListeners();
   }

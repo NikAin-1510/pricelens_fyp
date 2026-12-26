@@ -50,8 +50,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   static double _parse(String text) => double.tryParse(text.replaceAll(',', '')) ?? 0;
 
-  /// Big-unit currencies (rupiah, dong…) read better without decimals.
-  static String _show(double value) => value == 0 ? '' : (value >= 1000 ? Fmt.wholeNumber(value) : Fmt.money(value));
+  /// Always 2 decimals, matching the exchange-rate list (4,424.78, not 4,425).
+  static String _show(double value) => value == 0 ? '' : Fmt.money(value);
 
   /// Puts the worked-out amount into the box the user is not typing in.
   void _fill(TextEditingController box, String text) {

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/cart_item.dart';
 import '../services/app_services.dart';
 import 'app_routes.dart';
+import 'budget_alert.dart';
 import 'formatters.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -201,9 +202,7 @@ class CartScreen extends StatelessWidget {
               child: GradientButton(
                 label: s.auth.isGuest ? 'Log in to checkout' : 'Checkout',
                 icon: Icons.check_circle_outline,
-                onTap: () => s.auth.isGuest
-                    ? AppRoutes.go(context, AppRoutes.profile)
-                    : showPLSheet<void>(context, builder: (_) => const _CheckoutSheet()),
+                onTap: () => s.auth.isGuest ? AppRoutes.go(context, AppRoutes.profile) : _startCheckout(context, s),
               ),
             ),
           ],
@@ -211,6 +210,13 @@ class CartScreen extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Warns first when the cart would take a trip over its budget, so the
+/// user can still remove items; otherwise goes straight to checkout.
+Future<void> _startCheckout(BuildContext context, AppServices s) async {
+  if (!await confirmCheckoutOverBudget(context, s)) return;
+  if (context.mounted) await showPLSheet<void>(context, builder: (_) => const _CheckoutSheet());
 }
 
 class _ProgressTrack extends StatelessWidget {
@@ -407,6 +413,8 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
             ],
           ),
         ),
+        for (final tripId in _groups(s).keys)
+          if (overBudgetBy(s, tripId) > 0) _overBudgetWarning(p, s, tripId),
         GradientButton(
           label: 'Confirm deduct',
           icon: Icons.check_circle_outline,
@@ -418,6 +426,36 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
           child: Text('Cancel', style: TextStyle(fontSize: 12, color: p.textSub)),
         ),
       ],
+    );
+  }
+
+  /// Red note shown above the confirm button when this checkout takes a
+  /// trip past its budget. The user can still go ahead.
+  Widget _overBudgetWarning(Palette p, AppServices s, String tripId) {
+    final trip = s.trips.byId(tripId)!;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: p.dangerSoft,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Brand.red.withValues(alpha: 0.5)),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.warning_amber_rounded, color: Brand.red, size: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Likely over budget: ${trip.name} will be ${Fmt.rm(overBudgetBy(s, tripId))} '
+                'over its RM ${Fmt.wholeNumber(trip.budget)} budget after this checkout.',
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Brand.red),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

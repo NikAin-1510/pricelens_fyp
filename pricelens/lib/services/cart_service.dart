@@ -9,8 +9,8 @@ import 'rates_service.dart';
 /// rates until checkout.
 ///
 /// A logged-in user's cart is saved in their account, so it is still there
-/// after the app closes or on another phone. A guest's cart stays on the
-/// device, and is kept when they log in.
+/// after the app closes or on another phone. A guest's cart is kept until
+/// the app closes, and moves into the account when they log in.
 class CartService extends ChangeNotifier {
   final RatesService _rates;
   final AuthService _auth;
