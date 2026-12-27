@@ -284,7 +284,7 @@ class _CartRow extends StatelessWidget {
                 const SizedBox(height: 6),
                 // Which trip's budget this item will be deducted from.
                 PLDropdown<String>(
-                  value: s.trips.byId(item.tripId) != null ? item.tripId : s.trips.activeTripId,
+                  value: s.trips.orActive(item.tripId),
                   leading: Icon(Icons.account_balance_wallet_outlined, size: 12, color: p.accent),
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: p.accent),
@@ -327,7 +327,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
   Map<String, List<CartItem>> _groups(AppServices s) {
     final groups = <String, List<CartItem>>{};
     for (final item in s.cart.items) {
-      final tripId = s.trips.byId(item.tripId) != null ? item.tripId : s.trips.activeTripId;
+      final tripId = s.trips.orActive(item.tripId);
       groups.putIfAbsent(tripId, () => []).add(item);
     }
     return groups;

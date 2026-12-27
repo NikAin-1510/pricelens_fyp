@@ -76,6 +76,10 @@ class TripService extends ChangeNotifier {
     return null;
   }
 
+  /// [id] if that trip still exists, otherwise the active trip. Used for
+  /// cart items whose trip was deleted.
+  String orActive(String id) => byId(id) != null ? id : activeTripId;
+
   void setActiveTrip(String id) {
     _activeTripId = id;
     _markActive();

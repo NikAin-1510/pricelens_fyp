@@ -42,8 +42,8 @@ enum _Segment { used, left }
 
 /// Insights page: spending per trip.
 ///
-/// Shows the trip's budget left, used vs left, a bar chart per day,
-/// spending by shop, and the list of purchases. Users can
+/// Shows the trip's budget left, used vs left, a spending chart for the
+/// chosen period, spending by shop, and the list of purchases. Users can
 /// create, switch and edit trips here and add cash expenses by hand.
 ///
 /// Only purchases (cart checkouts and manual expenses) take money from the

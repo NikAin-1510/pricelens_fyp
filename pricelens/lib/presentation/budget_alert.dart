@@ -4,17 +4,13 @@ import '../services/app_services.dart';
 import 'formatters.dart';
 import 'theme.dart';
 
-/// Trip a cart item is paid from: its own, or the active trip if that one
-/// was deleted.
-String _tripOf(AppServices s, String tripId) => s.trips.byId(tripId) != null ? tripId : s.trips.activeTripId;
-
 /// How far over its budget a trip will be once its cart items are paid.
 /// Zero or less means the trip is still within budget.
 double overBudgetBy(AppServices s, String tripId) {
   final trip = s.trips.byId(tripId);
   if (trip == null || trip.budget <= 0) return 0;
   final inCart = s.cart.items
-      .where((i) => _tripOf(s, i.tripId) == tripId)
+      .where((i) => s.trips.orActive(i.tripId) == tripId)
       .fold(0.0, (sum, i) => sum + i.convertedPrice);
   return s.history.spentOn(tripId) + inCart - trip.budget;
 }
@@ -24,7 +20,7 @@ double overBudgetBy(AppServices s, String tripId) {
 /// user goes back to the cart to remove items.
 Future<bool> confirmCheckoutOverBudget(BuildContext context, AppServices s) async {
   final over = [
-    for (final tripId in {for (final i in s.cart.items) _tripOf(s, i.tripId)})
+    for (final tripId in {for (final i in s.cart.items) s.trips.orActive(i.tripId)})
       if (overBudgetBy(s, tripId) > 0) (trip: s.trips.byId(tripId)!, by: overBudgetBy(s, tripId)),
   ];
   if (over.isEmpty) return true;
